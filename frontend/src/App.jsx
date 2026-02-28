@@ -12,6 +12,21 @@ import { BrandLockView } from './views/BrandLockView';
 import { LandingPage } from './views/LandingPage';
 import { AuthPage } from './views/AuthPage';
 import { ToastContainer } from './components/ui/Toast';
+import { AuthProvider, useAuth } from './context/AuthContext';
+
+// Redirect authenticated users away from login/signup
+const GuestRoute = ({ children }) => {
+  const { user, loading } = useAuth();
+  if (loading) return null;
+  return user ? <Navigate to="/app" replace /> : children;
+};
+
+// Protect /app routes — redirect unauthenticated to /login
+const ProtectedRoute = ({ children }) => {
+  const { user, loading } = useAuth();
+  if (loading) return null;
+  return user ? children : <Navigate to="/login" replace />;
+};
 
 const AppLayout = () => {
   const [currentTab, setCurrentTab] = useState('generate');
@@ -52,14 +67,15 @@ const AppLayout = () => {
 export default function App() {
   return (
     <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<LandingPage />} />
-        <Route path="/login" element={<AuthPage mode="login" />} />
-        <Route path="/signup" element={<AuthPage mode="signup" />} />
-        <Route path="/app/*" element={<AppLayout />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-      <style dangerouslySetInnerHTML={{__html: `
+      <AuthProvider>
+        <Routes>
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/login"  element={<GuestRoute><AuthPage mode="login" /></GuestRoute>} />
+          <Route path="/signup" element={<GuestRoute><AuthPage mode="signup" /></GuestRoute>} />
+          <Route path="/app/*"  element={<ProtectedRoute><AppLayout /></ProtectedRoute>} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+        <style dangerouslySetInnerHTML={{__html: `
         .custom-scrollbar::-webkit-scrollbar {
           width: 6px;
         }
@@ -88,6 +104,7 @@ export default function App() {
           }
         }
       `}} />
+      </AuthProvider>
     </BrowserRouter>
   );
 }

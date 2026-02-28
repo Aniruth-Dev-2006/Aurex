@@ -1,0 +1,109 @@
+const passport = require('passport');
+const LocalStrategy = require('passport-local').Strategy;
+const GoogleStrategy = require('passport-google-oauth20').Strategy;
+const User = require('../models/User');
+
+// ─── Serialize / Deserialize ─────────────────────────────────────────────────
+
+passport.serializeUser((user, done) => {
+  done(null, user._id);
+});
+
+passport.deserializeUser(async (id, done) => {
+  try {
+    const user = await User.findById(id);
+    done(null, user);
+  } catch (err) {
+    done(err, null);
+  }
+});
+
+// ─── Local Strategy ──────────────────────────────────────────────────────────
+
+passport.use(
+  new LocalStrategy({ usernameField: 'email' }, async (email, password, done) => {
+    try {
+      const user = await User.findOne({ email: email.toLowerCase() });
+
+      if (!user) {
+        return done(null, false, { message: 'No account found with that email address.' });
+      }
+
+      if (!user.password) {
+        return done(null, false, {
+          message:
+            'This account was created with Google. Please sign in with Google or set a password first.',
+        });
+      }
+
+      const isMatch = await user.matchPassword(password);
+      if (!isMatch) {
+        return done(null, false, { message: 'Incorrect password.' });
+      }
+
+      return done(null, user);
+    } catch (err) {
+      return done(err);
+    }
+  })
+);
+
+// ─── Google OAuth Strategy ───────────────────────────────────────────────────
+
+passport.use(
+  new GoogleStrategy(
+    {
+      clientID:     process.env.GOOGLE_CLIENT_ID,
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+      callbackURL:  `${process.env.SERVER_URL}/api/auth/google/callback`,
+    },
+    async (accessToken, refreshToken, profile, done) => {
+      try {
+        const email = profile.emails?.[0]?.value?.toLowerCase();
+        if (!email) {
+          return done(null, false, { message: 'No email returned from Google.' });
+        }
+
+        // Check if a user with this Google ID already exists
+        let user = await User.findOne({ googleId: profile.id });
+
+        if (user) {
+          // Already linked – just return
+          return done(null, user);
+        }
+
+        // Check if an account with this email exists (local method)
+        user = await User.findOne({ email });
+
+        if (user) {
+          // Link Google to existing local account
+          user.googleId   = profile.id;
+          user.authMethod = 'both';
+          if (!user.avatar && profile.photos?.[0]?.value) {
+            user.avatar = profile.photos[0].value;
+          }
+          await user.save();
+          return done(null, user);
+        }
+
+        // Create brand-new user via Google
+        const nameParts = (profile.displayName || '').split(' ');
+        user = await User.create({
+          googleId:   profile.id,
+          email,
+          firstName:  nameParts[0] || '',
+          lastName:   nameParts.slice(1).join(' ') || '',
+          avatar:     profile.photos?.[0]?.value || null,
+          authMethod: 'google',
+          password:   null, // No password yet — can be set later
+        });
+
+        return done(null, user);
+      } catch (err) {
+        return done(err);
+      }
+    }
+  )
+);
+
+module.exports = passport;

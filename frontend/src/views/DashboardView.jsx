@@ -4,9 +4,15 @@ import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { MOCK_IMAGES } from '../lib/constants';
 import { toast } from '../components/ui/Toast';
+import { useAuth } from '../context/AuthContext';
 
 export const DashboardView = () => {
   const [refreshing, setRefreshing] = useState(false);
+  const { user } = useAuth();
+
+  const displayName = user
+    ? [user.firstName, user.lastName].filter(Boolean).join(' ') || user.email
+    : 'Creator';
 
   const handleRefresh = () => {
     setRefreshing(true);
@@ -20,7 +26,7 @@ export const DashboardView = () => {
     <div className="space-y-8 animate-in fade-in duration-500">
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-3xl font-serif text-white mb-2">Welcome back, Creator</h1>
+          <h1 className="text-3xl font-serif text-white mb-2">Welcome back, {displayName}</h1>
           <p className="text-zinc-400">Here is what's happening with your campaigns today.</p>
         </div>
         <Button variant="ghost" className="text-zinc-400 hover:text-white" onClick={handleRefresh}>
