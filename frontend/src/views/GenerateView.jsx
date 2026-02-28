@@ -1,15 +1,18 @@
-import React, { useState } from 'react';
-import { Sparkles, ShoppingBag, Image as ImageIcon, Ratio, Loader2 } from 'lucide-react';
+import React, { useState, useRef } from 'react';
+import { Sparkles, ShoppingBag, Image as ImageIcon, Ratio, Loader2, Upload, X } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { MOCK_IMAGES } from '../lib/constants';
 import { toast } from '../components/ui/Toast';
-import { generateImage } from '../lib/comfy';
+import { generateImage, uploadImage, generateImageWithIPAdapter } from '../lib/comfy';
+import { generateAdCopy } from '../lib/grok';
 
 export const GenerateView = ({ onGenerate, brandSettings }) => {
   const [isGenerating, setIsGenerating] = useState(false);
   const [selectedAngles, setSelectedAngles] = useState(['social-proof']);
   const [prompt, setPrompt] = useState("");
+  const [productImage, setProductImage] = useState(null); // { file, preview }
+  const fileInputRef = useRef(null);
 
   const angles = [
     { id: 'urgency', label: 'Urgency / FOMO' },
@@ -24,6 +27,19 @@ export const GenerateView = ({ onGenerate, brandSettings }) => {
     );
   };
 
+  const handleProductUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const preview = URL.createObjectURL(file);
+    setProductImage({ file, preview });
+    toast.success("Product Image", "Image attached — will use IP-Adapter for product-aware generation.");
+  };
+
+  const removeProductImage = () => {
+    if (productImage?.preview) URL.revokeObjectURL(productImage.preview);
+    setProductImage(null);
+  };
+
   const handleGenerate = async () => {
     if (!prompt.trim() && selectedAngles.length === 0) {
       toast.error("Input Required", "Please describe your product or campaign.");
@@ -31,28 +47,79 @@ export const GenerateView = ({ onGenerate, brandSettings }) => {
     }
     
     setIsGenerating(true);
+    const brandColors = brandSettings?.colors?.map(c => c.hex) || [];
+    const brandMood = brandSettings?.mood || 'bold and modern';
     const logoHint = brandSettings?.logoText ? ` Brand: ${brandSettings.logoText}.` : '';
-    const enrichedPrompt = prompt + logoHint;
-    toast.info("Generating AI Variants", "Creating 4 unique variations...");
+
+    // Build a richer prompt with brand context
+    const colorDesc = brandColors.length > 0 ? ` Color palette: ${brandColors.join(', ')}.` : '';
+    const moodDesc = ` Mood: ${brandMood}.`;
+    const enrichedPrompt = prompt + logoHint + colorDesc + moodDesc;
+
+    const angleList = selectedAngles.length > 0 ? selectedAngles : ['urgency','social-proof','emotional','feature'];
+    const angleLabels = { urgency: 'Urgency', 'social-proof': 'Social Proof', emotional: 'Emotional', feature: 'Feature' };
+
+    toast.info("Generating AI Variants", productImage ? "Using IP-Adapter for product-aware generation..." : "Creating 4 unique variations...");
 
     try {
-      // Try to generate 4 images (one per angle or fallback per slot)
-      const angleList = selectedAngles.length > 0 ? selectedAngles : ['urgency','social-proof','emotional','feature'];
+      // Upload product image to ComfyUI if provided
+      let uploadedImageName = null;
+      if (productImage) {
+        try {
+          uploadedImageName = await uploadImage(productImage.file);
+          toast.info("Product Uploaded", "Reference image sent to ComfyUI.");
+        } catch (err) {
+          console.warn('[Upload] Product image upload failed, falling back to text-only:', err);
+          toast.info("Upload Skipped", "Falling back to text-only generation.");
+        }
+      }
+
+      // Generate images + ad copy in parallel
       const slots = [0,1,2,3];
-      const results = await Promise.allSettled(
-        slots.map(i => generateImage(`${enrichedPrompt} — angle: ${angleList[i % angleList.length]}`)),
-      );
-      const images = results.map((r, i) =>
+      const imagePromises = slots.map(i => {
+        const anglePrompt = `${enrichedPrompt} — angle: ${angleLabels[angleList[i % angleList.length]] || angleList[i % angleList.length]}`;
+        if (uploadedImageName) {
+          return generateImageWithIPAdapter(anglePrompt, uploadedImageName);
+        }
+        return generateImage(anglePrompt);
+      });
+
+      const copyPromises = slots.map(i => {
+        const angle = angleLabels[angleList[i % angleList.length]] || angleList[i % angleList.length];
+        return generateAdCopy({
+          productDescription: prompt,
+          marketingAngle: angle,
+          brandMood,
+          brandColors,
+        });
+      });
+
+      const [imageResults, copyResults] = await Promise.all([
+        Promise.allSettled(imagePromises),
+        Promise.allSettled(copyPromises),
+      ]);
+
+      const images = imageResults.map((r, i) =>
         r.status === 'fulfilled' ? r.value : MOCK_IMAGES[i % MOCK_IMAGES.length]
       );
-      toast.success("Generation Complete", "4 unique ad variants created.");
-      if (onGenerate) onGenerate(images, prompt);
+
+      const adCopies = copyResults.map((r) =>
+        r.status === 'fulfilled' ? r.value : {
+          headline: 'MAKE IT COUNT',
+          subtitle: 'Premium quality, every time.',
+          cta: 'Shop Now',
+          style: { preset: 'bold-modern', font: 'Bebas Neue', effect: 'shadow', placement: 'bottom-center', color: '#ffffff' },
+        }
+      );
+
+      toast.success("Generation Complete", "4 unique ad variants with copy created.");
+      if (onGenerate) onGenerate(images, prompt, adCopies);
     } catch (error) {
       console.error(error);
       toast.error("API Error", "Could not connect to ComfyUI. Using mock variants.");
       setTimeout(() => {
         toast.success("Generation Complete", "4 mock variants loaded.");
-        if (onGenerate) onGenerate([...MOCK_IMAGES.slice(0,4)], prompt);
+        if (onGenerate) onGenerate([...MOCK_IMAGES.slice(0,4)], prompt, null);
       }, 1200);
     } finally {
       setIsGenerating(false);
@@ -77,6 +144,29 @@ export const GenerateView = ({ onGenerate, brandSettings }) => {
             placeholder="Describe the product or campaign you want to advertise (e.g. A sleek obsidian water bottle for adventurers)..."
             className="w-full bg-transparent text-white text-lg placeholder:text-zinc-500 resize-none outline-none min-h-[100px]"
           />
+
+          {/* Product image upload area */}
+          {productImage ? (
+            <div className="flex items-center gap-3 mt-2 p-3 bg-white/5 border border-white/10 rounded-xl">
+              <img src={productImage.preview} alt="Product" className="w-16 h-16 object-cover rounded-lg border border-white/10" />
+              <div className="flex-1 min-w-0">
+                <p className="text-sm text-white font-medium truncate">{productImage.file.name}</p>
+                <p className="text-xs text-[#d0e17a]">IP-Adapter will preserve product appearance</p>
+              </div>
+              <button onClick={removeProductImage} className="p-1.5 text-zinc-400 hover:text-white hover:bg-white/10 rounded-lg transition-colors">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          ) : (
+            <button
+              onClick={() => fileInputRef.current?.click()}
+              className="flex items-center gap-2 mt-2 px-4 py-2.5 bg-white/5 hover:bg-white/10 border border-dashed border-white/20 hover:border-[#d0e17a]/40 rounded-xl text-zinc-400 hover:text-white text-sm transition-all"
+            >
+              <Upload className="w-4 h-4" />
+              Attach Product Image <span className="text-zinc-600">(optional — enables AI product placement)</span>
+            </button>
+          )}
+          <input ref={fileInputRef} type="file" accept="image/*" onChange={handleProductUpload} className="hidden" />
         </div>
 
         <div className="px-6 pb-6">
@@ -103,8 +193,8 @@ export const GenerateView = ({ onGenerate, brandSettings }) => {
             <Button variant="secondary" className="!rounded-lg !py-2 text-xs" onClick={() => toast.info('Link Product', 'Syncing with Shopify disabled in demo.')}>
               <ShoppingBag className="w-4 h-4" /> Link Product
             </Button>
-            <Button variant="secondary" className="!rounded-lg !py-2 text-xs" onClick={() => toast.info('Upload Assets', 'Opening local file browser...')}>
-              <ImageIcon className="w-4 h-4" /> Assets
+            <Button variant="secondary" className="!rounded-lg !py-2 text-xs" onClick={() => fileInputRef.current?.click()}>
+              <ImageIcon className="w-4 h-4" /> {productImage ? 'Change Product' : 'Product Image'}
             </Button>
             <Button variant="secondary" className="!rounded-lg !py-2 text-xs" onClick={() => toast.success('Auto-Format', 'Enabled dynamic cross-platform bounds.')}>
               <Ratio className="w-4 h-4" /> Auto-Format

@@ -50,6 +50,7 @@ export const BrandLockView = ({ brandSettings, onBrandChange }) => {
           font,
           logoText,
           mood: font.toLowerCase().includes('playfair') || font.toLowerCase().includes('raleway') ? 'luxury' : 'bold and modern',
+          assets,
         });
       }
       toast.success("Brand Lock Saved", "Your brand guidelines have been successfully updated and locked.");

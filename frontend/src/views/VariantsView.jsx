@@ -68,6 +68,20 @@ function CardTextPreview({ variant, placement, logoText }) {
         >
           {variant.text.replace(/['"]/g, '').toUpperCase()}
         </p>
+        {/* Subtitle line from AI copy */}
+        {variant.subtitle && (
+          <p
+            className="text-white/70 leading-snug mb-1"
+            style={{
+              fontFamily: "'Montserrat', sans-serif",
+              fontSize: '0.75rem',
+              letterSpacing: '0.02em',
+              textShadow: '0 1px 8px rgba(0,0,0,0.9)',
+            }}
+          >
+            {variant.subtitle}
+          </p>
+        )}
         {/* CTA pill */}
         <span
           className="inline-block text-black font-bold rounded-full px-2.5 py-0.5 mt-1.5"
@@ -78,7 +92,7 @@ function CardTextPreview({ variant, placement, logoText }) {
             lineHeight: 1.5,
           }}
         >
-          SHOP NOW
+          {(variant.cta || 'SHOP NOW').toUpperCase()}
         </span>
       </div>
       {/* Brand watermark — bottom-right corner */}
@@ -102,7 +116,7 @@ function CardTextPreview({ variant, placement, logoText }) {
 }
 
 // ─── View ─────────────────────────────────────────────────────────────────────
-export const VariantsView = ({ generatedImages = [], productDescription = '', brandSettings }) => {
+export const VariantsView = ({ generatedImages = [], productDescription = '', brandSettings, adCopyResults }) => {
   const [activeVariant, setActiveVariant] = useState(1);
   const [isProcessing, setIsProcessing] = useState(false);
   const [promptText, setPromptText] = useState('Change the background to a sunset beach, keep the product in focus.');
@@ -112,10 +126,10 @@ export const VariantsView = ({ generatedImages = [], productDescription = '', br
   const [savedImages, setSavedImages] = useState({});
 
   const variants = [
-    { id: 1, tag: 'Urgency',      text: 'Limited Stock! Grab yours today.' },
-    { id: 2, tag: 'Social Proof', text: 'Used by 1,000+ adventurers.'      },
-    { id: 3, tag: 'Emotional',    text: 'Feel the freedom every day.'       },
-    { id: 4, tag: 'Feature',      text: '24hr Cold Insulation.'             },
+    { id: 1, tag: 'Urgency',      text: adCopyResults?.[0]?.headline || 'Limited Stock! Grab yours today.',       cta: adCopyResults?.[0]?.cta || 'Shop Now', subtitle: adCopyResults?.[0]?.subtitle || '' },
+    { id: 2, tag: 'Social Proof', text: adCopyResults?.[1]?.headline || 'Used by 1,000+ adventurers.',             cta: adCopyResults?.[1]?.cta || 'Shop Now', subtitle: adCopyResults?.[1]?.subtitle || '' },
+    { id: 3, tag: 'Emotional',    text: adCopyResults?.[2]?.headline || 'Feel the freedom every day.',             cta: adCopyResults?.[2]?.cta || 'Shop Now', subtitle: adCopyResults?.[2]?.subtitle || '' },
+    { id: 4, tag: 'Feature',      text: adCopyResults?.[3]?.headline || '24hr Cold Insulation.',                   cta: adCopyResults?.[3]?.cta || 'Shop Now', subtitle: adCopyResults?.[3]?.subtitle || '' },
   ];
 
   const getImageUrl = (index) => {

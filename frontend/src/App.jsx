@@ -17,6 +17,7 @@ const AppLayout = () => {
   const [currentTab, setCurrentTab] = useState('generate');
   const [generatedImages, setGeneratedImages] = useState([]);
   const [lastPrompt, setLastPrompt] = useState('');
+  const [adCopyResults, setAdCopyResults] = useState(null);
   const [sidebarWidth, setSidebarWidth] = useState(256);
 
   // Brand settings lifted here so TextEditor can access them
@@ -37,9 +38,10 @@ const AppLayout = () => {
       case 'generate': return (
         <GenerateView
           brandSettings={brandSettings}
-          onGenerate={(images, prompt) => {
+          onGenerate={(images, prompt, adCopies) => {
           if (images) setGeneratedImages(images);
           if (prompt) setLastPrompt(prompt);
+          if (adCopies) setAdCopyResults(adCopies);
           setCurrentTab('variants');
         }} />
       );
@@ -48,6 +50,7 @@ const AppLayout = () => {
           generatedImages={generatedImages}
           productDescription={lastPrompt}
           brandSettings={brandSettings}
+          adCopyResults={adCopyResults}
         />
       );
       case 'adapt': return <AdaptView generatedImages={generatedImages} brandSettings={brandSettings} />;
