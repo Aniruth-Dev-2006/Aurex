@@ -15,15 +15,44 @@ import { ToastContainer } from './components/ui/Toast';
 
 const AppLayout = () => {
   const [currentTab, setCurrentTab] = useState('generate');
+  const [generatedImages, setGeneratedImages] = useState([]);
+  const [lastPrompt, setLastPrompt] = useState('');
+  const [sidebarWidth, setSidebarWidth] = useState(256);
+
+  // Brand settings lifted here so TextEditor can access them
+  const [brandSettings, setBrandSettings] = useState({
+    colors: [
+      { hex: '#1A1A1A', label: 'Dark' },
+      { hex: '#FFFFFF', label: 'Light' },
+      { hex: '#D0E17A', label: 'Accent' },
+    ],
+    font: 'Barlow',
+    mood: 'bold and modern',
+    logoText: 'AUREX',
+  });
 
   const renderView = () => {
     switch (currentTab) {
       case 'dashboard': return <DashboardView />;
-      case 'generate': return <GenerateView onGenerate={() => setCurrentTab('variants')} />;
-      case 'variants': return <VariantsView />;
-      case 'adapt': return <AdaptView />;
+      case 'generate': return (
+        <GenerateView
+          brandSettings={brandSettings}
+          onGenerate={(images, prompt) => {
+          if (images) setGeneratedImages(images);
+          if (prompt) setLastPrompt(prompt);
+          setCurrentTab('variants');
+        }} />
+      );
+      case 'variants': return (
+        <VariantsView
+          generatedImages={generatedImages}
+          productDescription={lastPrompt}
+          brandSettings={brandSettings}
+        />
+      );
+      case 'adapt': return <AdaptView generatedImages={generatedImages} brandSettings={brandSettings} />;
       case 'analytics': return <AnalyticsView />;
-      case 'brand': return <BrandLockView />;
+      case 'brand': return <BrandLockView brandSettings={brandSettings} onBrandChange={setBrandSettings} />;
       case 'settings': return <SettingsView />;
       default: return <GenerateView />;
     }
@@ -31,16 +60,16 @@ const AppLayout = () => {
 
   return (
     <div className="flex h-screen bg-[#121212] text-zinc-100 font-sans overflow-hidden selection:bg-[#d0e17a] selection:text-black">
-      <Sidebar currentTab={currentTab} setCurrentTab={setCurrentTab} />
+      <Sidebar currentTab={currentTab} setCurrentTab={setCurrentTab} sidebarWidth={sidebarWidth} setSidebarWidth={setSidebarWidth} />
 
       <main className="flex-1 flex flex-col relative overflow-hidden bg-gradient-to-br from-[#121212] via-[#161616] to-[#111111]">
         {/* Subtle Background Effects */}
         <div className="absolute inset-0 bg-[#121212] opacity-5 pointer-events-none"></div>
         <div className="absolute top-0 left-1/4 w-96 h-96 bg-[#d0e17a]/5 rounded-full blur-[120px] pointer-events-none"></div>
 
-        <Header setCurrentTab={setCurrentTab} />
+        {currentTab === 'generate' && <Header setCurrentTab={setCurrentTab} />}
 
-        <div className="flex-1 overflow-y-auto p-8 z-10 custom-scrollbar relative">
+        <div className={`flex-1 overflow-y-auto z-10 custom-scrollbar relative ${currentTab === 'variants' || currentTab === 'adapt' ? 'p-0' : 'p-8'}`}>
           {renderView()}
         </div>
       </main>

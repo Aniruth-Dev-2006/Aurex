@@ -5,19 +5,21 @@ import { Button } from '../components/ui/Button';
 import { MOCK_IMAGES } from '../lib/constants';
 import { toast } from '../components/ui/Toast';
 
-export const BrandLockView = () => {
+export const BrandLockView = ({ brandSettings, onBrandChange }) => {
   const [isSaving, setIsSaving] = useState(false);
   const [logoText, setLogoText] = useState('AUREX');
   const [isHoveringLogo, setIsHoveringLogo] = useState(false);
   const fileInputRef = useRef(null);
   
-  // State for brand attributes
-  const [colors, setColors] = useState([
-    { hex: '#1A1A1A', label: 'Dark' },
-    { hex: '#FFFFFF', label: 'Light' },
-    { hex: '#D0E17A', label: 'Accent' }
-  ]);
-  const [font, setFont] = useState('Barlow');
+  // State for brand attributes — initialized from lifted state if provided
+  const [colors, setColors] = useState(
+    brandSettings?.colors || [
+      { hex: '#1A1A1A', label: 'Dark' },
+      { hex: '#FFFFFF', label: 'Light' },
+      { hex: '#D0E17A', label: 'Accent' },
+    ]
+  );
+  const [font, setFont] = useState(brandSettings?.font || 'Barlow');
   
   // State for mock uploaded assets
   const [assets, setAssets] = useState(MOCK_IMAGES.slice(0, 7)); // Start with 7 mock assets
@@ -42,6 +44,14 @@ export const BrandLockView = () => {
     setIsSaving(true);
     setTimeout(() => {
       setIsSaving(false);
+      if (onBrandChange) {
+        onBrandChange({
+          colors,
+          font,
+          logoText,
+          mood: font.toLowerCase().includes('playfair') || font.toLowerCase().includes('raleway') ? 'luxury' : 'bold and modern',
+        });
+      }
       toast.success("Brand Lock Saved", "Your brand guidelines have been successfully updated and locked.");
     }, 1000);
   };
