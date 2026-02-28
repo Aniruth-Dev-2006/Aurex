@@ -1,0 +1,35 @@
+@import "tailwindcss";
+
+@import "@fontsource/inter/400.css";
+@import "@fontsource/inter/500.css";
+@import "@fontsource/inter/600.css";
+@import "@fontsource/inter/700.css";
+@import "@fontsource/playfair-display/400.css";
+@import "@fontsource/playfair-display/600.css";
+@import "@fontsource/playfair-display/700.css";
+
+@theme {
+  --color-primary: #d0e17a;
+  --color-primary-hover: #c2d65f;
+  --color-bg-dark: #121212;
+  --color-bg-darker: #161616;
+  --color-bg-darkest: #111111;
+  --color-surface: #1e1e1e;
+  
+  --font-sans: 'Inter', sans-serif;
+  --font-serif: 'Playfair Display', serif;
+}
+
+body {
+  margin: 0;
+  display: flex;
+  min-height: 100vh;
+  font-family: var(--font-sans);
+  background-color: var(--color-bg-dark);
+  color: #f4f4f5;
+}
+
+#root {
+  width: 100%;
+}
+
