@@ -13,7 +13,7 @@ export const TABS = [
   { id: 'settings', label: 'Settings', icon: Settings },
 ];
 
-export const Sidebar = ({ currentTab, setCurrentTab }) => {
+export const Sidebar = ({ currentTab, setCurrentTab, sidebarWidth = 256, setSidebarWidth }) => {
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const menuRef = useRef(null);
   const navigate = useNavigate();
@@ -28,6 +28,38 @@ export const Sidebar = ({ currentTab, setCurrentTab }) => {
       ? `${API}${user.avatar}`
       : user.avatar
     : `https://ui-avatars.com/api/?name=${encodeURIComponent(displayName)}&background=d0e17a&color=000&size=80`;
+
+  const isDragging = useRef(false);
+  const startX = useRef(0);
+  const startW = useRef(256);
+
+  const onDragStart = (e) => {
+    isDragging.current = true;
+    startX.current = e.clientX;
+    startW.current = sidebarWidth;
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+  };
+
+  useEffect(() => {
+    const onMouseMove = (e) => {
+      if (!isDragging.current) return;
+      const delta = e.clientX - startX.current;
+      const next = Math.min(400, Math.max(180, startW.current + delta));
+      setSidebarWidth?.(next);
+    };
+    const onMouseUp = () => {
+      isDragging.current = false;
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+    };
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
+    return () => {
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', onMouseUp);
+    };
+  }, [setSidebarWidth]);
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -50,7 +82,17 @@ export const Sidebar = ({ currentTab, setCurrentTab }) => {
   };
 
   return (
-    <aside className="w-64 border-r border-white/5 bg-[#161616] flex flex-col z-20 shadow-2xl shrink-0">
+    <aside
+      className="relative border-r border-white/5 bg-[#161616] flex flex-col z-20 shadow-2xl shrink-0"
+      style={{ width: sidebarWidth }}
+    >
+      {/* Drag handle */}
+      <div
+        onMouseDown={onDragStart}
+        className="absolute top-0 right-0 w-1 h-full z-30 cursor-col-resize group"
+      >
+        <div className="w-full h-full bg-transparent group-hover:bg-[#d0e17a]/30 transition-colors duration-150" />
+      </div>
       <div className="p-6 flex items-center gap-3">
         <div className="w-8 h-8 bg-gradient-to-br from-[#d0e17a] to-lime-600 rounded-lg flex items-center justify-center shadow-[0_0_15px_rgba(208,225,122,0.2)]">
           <Sparkles className="w-4 h-4 text-black" />

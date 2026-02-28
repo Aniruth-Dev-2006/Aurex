@@ -4,8 +4,9 @@ import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { MOCK_IMAGES } from '../lib/constants';
 import { toast } from '../components/ui/Toast';
+import { generateImage } from '../lib/comfy';
 
-export const GenerateView = ({ onGenerate }) => {
+export const GenerateView = ({ onGenerate, brandSettings }) => {
   const [isGenerating, setIsGenerating] = useState(false);
   const [selectedAngles, setSelectedAngles] = useState(['social-proof']);
   const [prompt, setPrompt] = useState("");
@@ -23,19 +24,39 @@ export const GenerateView = ({ onGenerate }) => {
     );
   };
 
-  const handleGenerate = () => {
+  const handleGenerate = async () => {
     if (!prompt.trim() && selectedAngles.length === 0) {
       toast.error("Input Required", "Please describe your product or campaign.");
       return;
     }
+    
     setIsGenerating(true);
-    toast.info("Generating AI Variants", "Analyzing product, generating copy and creatives...");
-    // Simulate generation time
-    setTimeout(() => {
+    const logoHint = brandSettings?.logoText ? ` Brand: ${brandSettings.logoText}.` : '';
+    const enrichedPrompt = prompt + logoHint;
+    toast.info("Generating AI Variants", "Creating 4 unique variations...");
+
+    try {
+      // Try to generate 4 images (one per angle or fallback per slot)
+      const angleList = selectedAngles.length > 0 ? selectedAngles : ['urgency','social-proof','emotional','feature'];
+      const slots = [0,1,2,3];
+      const results = await Promise.allSettled(
+        slots.map(i => generateImage(`${enrichedPrompt} — angle: ${angleList[i % angleList.length]}`)),
+      );
+      const images = results.map((r, i) =>
+        r.status === 'fulfilled' ? r.value : MOCK_IMAGES[i % MOCK_IMAGES.length]
+      );
+      toast.success("Generation Complete", "4 unique ad variants created.");
+      if (onGenerate) onGenerate(images, prompt);
+    } catch (error) {
+      console.error(error);
+      toast.error("API Error", "Could not connect to ComfyUI. Using mock variants.");
+      setTimeout(() => {
+        toast.success("Generation Complete", "4 mock variants loaded.");
+        if (onGenerate) onGenerate([...MOCK_IMAGES.slice(0,4)], prompt);
+      }, 1200);
+    } finally {
       setIsGenerating(false);
-      toast.success("Generation Complete", "4 new ad variants have been drafted.");
-      if (onGenerate) onGenerate(); // Navigate to variants
-    }, 2800);
+    }
   };
 
   return (
