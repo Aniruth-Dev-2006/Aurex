@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { LayoutDashboard, Wand2, Copy, MonitorSmartphone, BarChart3, Settings, Sparkles, ChevronUp, User, LogOut, Moon, Lock } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 
 export const TABS = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -16,6 +17,18 @@ export const Sidebar = ({ currentTab, setCurrentTab, sidebarWidth = 256, setSide
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const menuRef = useRef(null);
   const navigate = useNavigate();
+  const { user, logout, API } = useAuth();
+
+  const displayName = user
+    ? [user.firstName, user.lastName].filter(Boolean).join(' ') || user.email
+    : 'User';
+
+  const avatarSrc = user?.avatar
+    ? user.avatar.startsWith('/uploads/')
+      ? `${API}${user.avatar}`
+      : user.avatar
+    : `https://ui-avatars.com/api/?name=${encodeURIComponent(displayName)}&background=d0e17a&color=000&size=80`;
+
   const isDragging = useRef(false);
   const startX = useRef(0);
   const startW = useRef(256);
@@ -58,9 +71,10 @@ export const Sidebar = ({ currentTab, setCurrentTab, sidebarWidth = 256, setSide
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const handleMenuClick = (action) => {
+  const handleMenuClick = async (action) => {
     setIsUserMenuOpen(false);
     if (action === 'logout') {
+      await logout();
       navigate('/login');
     } else if (action === 'profile' || action === 'theme') {
       setCurrentTab('settings');
@@ -137,11 +151,11 @@ export const Sidebar = ({ currentTab, setCurrentTab, sidebarWidth = 256, setSide
           className={`flex items-center gap-3 p-2 rounded-xl cursor-pointer transition-colors ${isUserMenuOpen ? 'bg-white/10' : 'hover:bg-white/5'}`}
         >
           <div className="w-10 h-10 rounded-full bg-zinc-800 border border-white/10 overflow-hidden shrink-0">
-            <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&q=80" alt="User" className="w-full h-full object-cover" />
+            <img src={avatarSrc} alt="User" className="w-full h-full object-cover" />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-white truncate">Jane Doe</p>
-            <p className="text-xs text-zinc-500 truncate">jane@coveritup.com</p>
+            <p className="text-sm font-medium text-white truncate">{displayName}</p>
+            <p className="text-xs text-zinc-500 truncate">{user?.email || ''}</p>
           </div>
           <ChevronUp className={`w-4 h-4 text-zinc-500 transition-transform ${isUserMenuOpen ? 'rotate-180' : ''}`} />
         </div>

@@ -1,0 +1,84 @@
+require('dotenv').config({ path: require('path').join(__dirname, '.env') });
+
+const express    = require('express');
+const session    = require('express-session');
+const MongoStore = require('connect-mongo');
+const cors       = require('cors');
+const path       = require('path');
+
+const connectDB  = require('./config/db');
+const passport   = require('./config/passport');
+const authRoutes    = require('./routes/auth');
+const profileRoutes = require('./routes/profile');
+
+// ─── Connect to MongoDB ───────────────────────────────────────────────────────
+connectDB();
+
+const app = express();
+
+// ─── CORS ─────────────────────────────────────────────────────────────────────
+app.use(
+  cors({
+    origin:      process.env.CLIENT_URL || 'http://localhost:5173',
+    credentials: true,  // Allow cookies / sessions cross-origin
+  })
+);
+
+// ─── Body Parsers ─────────────────────────────────────────────────────────────
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+// ─── Static Files (uploaded avatars) ─────────────────────────────────────────
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+
+// ─── Session ──────────────────────────────────────────────────────────────────
+app.use(
+  session({
+    secret:            process.env.SESSION_SECRET || 'aurex_secret_key',
+    resave:            false,
+    saveUninitialized: false,
+    store: MongoStore.create({
+      mongoUrl:    process.env.MONGODB_URI,
+      collectionName: 'sessions',
+      ttl:         7 * 24 * 60 * 60, // 7 days
+    }),
+    cookie: {
+      maxAge:   7 * 24 * 60 * 60 * 1000, // 7 days in ms
+      httpOnly: true,
+      secure:   process.env.NODE_ENV === 'production',
+      sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+    },
+  })
+);
+
+// ─── Passport ────────────────────────────────────────────────────────────────
+app.use(passport.initialize());
+app.use(passport.session());
+
+// ─── Routes ───────────────────────────────────────────────────────────────────
+app.use('/api/auth',    authRoutes);
+app.use('/api/profile', profileRoutes);
+
+// ─── Health Check ─────────────────────────────────────────────────────────────
+app.get('/api/health', (_req, res) => {
+  res.json({ success: true, message: 'Aurex API is running.', timestamp: new Date() });
+});
+
+// ─── 404 Handler ──────────────────────────────────────────────────────────────
+app.use((_req, res) => {
+  res.status(404).json({ success: false, message: 'Route not found.' });
+});
+
+// ─── Global Error Handler ─────────────────────────────────────────────────────
+app.use((err, _req, res, _next) => {
+  console.error(err.stack);
+  res.status(500).json({ success: false, message: err.message || 'Internal server error.' });
+});
+
+// ─── Start Server ─────────────────────────────────────────────────────────────
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => {
+  console.log(`\n🚀  Aurex API server running on http://localhost:${PORT}`);
+  console.log(`📦  MongoDB: ${process.env.MONGODB_URI}`);
+  console.log(`🌐  Accepting requests from: ${process.env.CLIENT_URL}\n`);
+});
