@@ -177,7 +177,7 @@ const LAYOUT_PRESETS = [
 ];
 
 // ─── Main Component ─────────────────────────────────────────────────────────────
-export default function TextEditor({ imageUrl, marketingAngle, productDescription, brandSettings, onClose, onSave }) {
+export default function TextEditor({ imageUrl, marketingAngle, productDescription, brandSettings, initialAdCopy, initialPlacement, onClose, onSave }) {
   const bgImage = useImage(imageUrl);
   const stageRef = useRef(null);
   const canvasAreaRef = useRef(null);
@@ -208,7 +208,11 @@ export default function TextEditor({ imageUrl, marketingAngle, productDescriptio
   }, []);
 
   // ── Ad copy ──
-  const [adCopy, setAdCopy] = useState({ headline: '', subtitle: '', cta: '' });
+  const [adCopy, setAdCopy] = useState({
+    headline: initialAdCopy?.headline || '',
+    subtitle: initialAdCopy?.subtitle || '',
+    cta: initialAdCopy?.cta || '',
+  });
   const [isGenerating, setIsGenerating] = useState(false);
 
   // ── Typography ──
@@ -324,7 +328,40 @@ export default function TextEditor({ imageUrl, marketingAngle, productDescriptio
     }
   }, [productDescription, marketingAngle, brandSettings]);
 
-  useEffect(() => { requestAdCopy(); }, []);
+  // If we have initial ad copy from the card, apply its style preset.
+  // Only call the API if no initial copy was passed.
+  useEffect(() => {
+    if (initialAdCopy) {
+      // Use the card's actual placement (from VariantsView PLACEMENTS cycling)
+      // so the editor matches exactly what the user saw on the card
+      const placement = initialPlacement || initialAdCopy?.style?.placement || 'bottom-center';
+
+      if (initialAdCopy.style) {
+        const p = PRESET_NAMES.includes(initialAdCopy.style.preset) ? initialAdCopy.style.preset : 'bold-modern';
+        const presetCfg = TEXT_PRESETS[p];
+        setHeadlineFont(initialAdCopy.style.font || presetCfg.headlineFontFamily);
+        setHeadlineColor(initialAdCopy.style.color || '#ffffff');
+        setFontSize(presetCfg.headlineFontSize);
+        setLetterSpacingVal(presetCfg.headlineLetterSpacing ?? 3);
+
+        const eff = initialAdCopy.style.effect || 'shadow';
+        setShadowEnabled(eff !== 'clean');
+        if (eff === 'stroke') { setOutlineEnabled(true); setShadowEnabled(false); }
+      } else {
+        // No style from Groq — use card defaults (Bebas Neue, bold-modern)
+        setHeadlineFont('Bebas Neue');
+        setHeadlineColor('#ffffff');
+        setFontSize(64);
+        setLetterSpacingVal(3);
+        setShadowEnabled(true);
+      }
+
+      setPositions(buildPositions(placement, fontSize, subtitleFontSize, ctaFontSize));
+    } else {
+      // No initial copy at all — generate fresh from API
+      requestAdCopy();
+    }
+  }, []);
 
   // ── Auto contrast ──
   const handleAutoContrast = () => {

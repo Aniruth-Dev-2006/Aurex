@@ -8,8 +8,9 @@ const path       = require('path');
 
 const connectDB  = require('./config/db');
 const passport   = require('./config/passport');
-const authRoutes    = require('./routes/auth');
-const profileRoutes = require('./routes/profile');
+const authRoutes      = require('./routes/auth');
+const profileRoutes   = require('./routes/profile');
+const instagramRoutes = require('./routes/instagram');
 
 // ─── Connect to MongoDB ───────────────────────────────────────────────────────
 connectDB();
@@ -29,7 +30,10 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 // ─── Static Files (uploaded avatars) ─────────────────────────────────────────
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+app.use('/uploads', (req, res, next) => {
+  res.setHeader('ngrok-skip-browser-warning', 'true');
+  next();
+}, express.static(path.join(__dirname, 'uploads')));
 
 // ─── Session ──────────────────────────────────────────────────────────────────
 app.use(
@@ -56,8 +60,9 @@ app.use(passport.initialize());
 app.use(passport.session());
 
 // ─── Routes ───────────────────────────────────────────────────────────────────
-app.use('/api/auth',    authRoutes);
-app.use('/api/profile', profileRoutes);
+app.use('/api/auth',      authRoutes);
+app.use('/api/profile',   profileRoutes);
+app.use('/api/instagram', instagramRoutes);
 
 // ─── Health Check ─────────────────────────────────────────────────────────────
 app.get('/api/health', (_req, res) => {

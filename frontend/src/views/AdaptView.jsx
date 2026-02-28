@@ -126,12 +126,50 @@ export function AdaptView({ generatedImages = [], brandSettings = {} }) {
     return () => document.removeEventListener("mousedown", h);
   }, [verOpen]);
 
-  const showToast = msg => { setToast(msg); setTimeout(() => setToast(null), 3000); };
+  const showToast = msg => { setToast(msg); setTimeout(() => setToast(null), 4000); };
+
+  /* Publish the currently-selected image to Instagram (reels / post) */
   const publishAll = async () => {
+    const isIg = fmt.id === 'reels' || fmt.id === 'post';
+
+    if (!isIg) {
+      // Non-Instagram platforms: mock for now
+      setPub(true);
+      await new Promise(r => setTimeout(r, 1200));
+      setPub(false);
+      showToast(`Exported for ${fmt.title}`);
+      return;
+    }
+
+    /* ── Instagram publish ──────────────────────────────────────────── */
     setPub(true);
-    await new Promise(r => setTimeout(r, 1800));
-    setPub(false);
-    showToast("Published to all " + N + " platforms");
+    try {
+      // 1. Fetch the image (works for both ComfyUI proxy URLs and https URLs)
+      const imgRes = await fetch(image);
+      if (!imgRes.ok) throw new Error('Could not fetch image for publishing');
+      const imgBlob = await imgRes.blob();
+
+      // 2. Build FormData — file + caption
+      const caption = brandSettings?.lastPrompt
+        ? `${brandSettings.lastPrompt}\n\n#ad #aurex`
+        : '#ad #aurex';
+
+      const form = new FormData();
+      form.append('image', imgBlob, 'ad.jpg');
+      form.append('caption', caption);
+      form.append('platform', fmt.id);
+
+      // 3. POST to Express backend
+      const res  = await fetch('/api/instagram/publish', { method: 'POST', body: form });
+      const data = await res.json();
+
+      if (!data.success) throw new Error(data.message || 'Publish failed');
+      showToast(`✓ Published to ${fmt.title}!`);
+    } catch (err) {
+      showToast(`✗ ${err.message}`);
+    } finally {
+      setPub(false);
+    }
   };
 
   return (

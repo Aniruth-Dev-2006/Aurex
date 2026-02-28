@@ -218,7 +218,12 @@ export const VariantsView = ({ generatedImages = [], productDescription = '', br
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
-                    setEditorVariant({ ...v, imageUrl: savedImages[v.id] || getImageUrl(idx) });
+                    setEditorVariant({
+                      ...v,
+                      imageUrl: savedImages[v.id] || getImageUrl(idx),
+                      adCopy: adCopyResults?.[idx] || null,
+                      cardPlacement: placement,
+                    });
                     setEditorOpen(true);
                   }}
                   className="absolute inset-0 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity bg-black/40 z-30 group"
@@ -239,6 +244,8 @@ export const VariantsView = ({ generatedImages = [], productDescription = '', br
             marketingAngle={editorVariant.tag}
             productDescription={productDescription}
             brandSettings={brandSettings}
+            initialAdCopy={editorVariant.adCopy}
+            initialPlacement={editorVariant.cardPlacement}
             onClose={() => { setEditorOpen(false); setEditorVariant(null); }}
             onSave={(dataUrl) => {
               setSavedImages(prev => ({ ...prev, [editorVariant.id]: dataUrl }));
