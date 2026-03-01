@@ -1,8 +1,8 @@
 {
   "5": {
     "inputs": {
-      "width": 512,
-      "height": 512,
+      "width": 768,
+      "height": 768,
       "batch_size": 1
     },
     "class_type": "EmptyLatentImage",
@@ -12,7 +12,7 @@
   },
   "6": {
     "inputs": {
-      "text": "a little panda in sofa\nUltra realistic , 4k",
+      "text": "preserve exact facial identity and likeness, professional male model advertisement portrait, elegant confident pose, premium suit styling, cinematic studio lighting, soft gradient background, modern editorial poster layout, clean empty space for text, ultra realistic, high detail\n\nsingle person only, one subject, no duplicate person, no twin, no mirrored face, no double exposure",
       "clip": [
         "20",
         1
@@ -25,7 +25,7 @@
   },
   "7": {
     "inputs": {
-      "text": "text, watermark",
+      "text": "No two human ",
       "clip": [
         "20",
         1
@@ -56,9 +56,9 @@
     "inputs": {
       "add_noise": true,
       "noise_seed": 0,
-      "cfg": 1,
+      "cfg": 1.5,
       "model": [
-        "20",
+        "32",
         0
       ],
       "positive": [
@@ -107,8 +107,8 @@
   },
   "22": {
     "inputs": {
-      "steps": 1,
-      "denoise": 1,
+      "steps": 10,
+      "denoise": 0.5,
       "model": [
         "20",
         0
@@ -129,6 +129,63 @@
     "class_type": "PreviewImage",
     "_meta": {
       "title": "Preview Image"
+    }
+  },
+  "28": {
+    "inputs": {
+      "image": "Gemini_Generated_Image_lcqsjwlcqsjwlcqs.png"
+    },
+    "class_type": "LoadImage",
+    "_meta": {
+      "title": "Load Image"
+    }
+  },
+  "30": {
+    "inputs": {
+      "ipadapter_file": "ip-adapter-plus_sdxl_vit-h.safetensors"
+    },
+    "class_type": "IPAdapterModelLoader",
+    "_meta": {
+      "title": "IPAdapter Model Loader"
+    }
+  },
+  "32": {
+    "inputs": {
+      "weight": 0.55,
+      "weight_type": "linear",
+      "combine_embeds": "concat",
+      "start_at": 0,
+      "end_at": 1,
+      "embeds_scaling": "V only",
+      "model": [
+        "20",
+        0
+      ],
+      "ipadapter": [
+        "30",
+        0
+      ],
+      "image": [
+        "28",
+        0
+      ],
+      "clip_vision": [
+        "33",
+        0
+      ]
+    },
+    "class_type": "IPAdapterAdvanced",
+    "_meta": {
+      "title": "IPAdapter Advanced"
+    }
+  },
+  "33": {
+    "inputs": {
+      "clip_name": "model.safetensors"
+    },
+    "class_type": "CLIPVisionLoader",
+    "_meta": {
+      "title": "Load CLIP Vision"
     }
   }
 }

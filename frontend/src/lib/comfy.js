@@ -1,4 +1,4 @@
-const API = "/comfy"; // Vite proxy forwards this to localhost:8000
+const API = "/comfy"; // Vite proxy forwards this to the ComfyUI ngrok URL (see vite.config.js / server/.env)
 
 // Auto-detect whatever checkpoint model the user has installed
 async function getCheckpointName() {
@@ -9,29 +9,6 @@ async function getCheckpointName() {
     throw new Error("No checkpoint models found in ComfyUI.");
   }
   return models[0];
-}
-
-// Try to find a specific checkpoint by partial name match
-async function findCheckpoint(partialName) {
-  const res = await fetch(`${API}/object_info/CheckpointLoaderSimple`);
-  const data = await res.json();
-  const models = data?.CheckpointLoaderSimple?.input?.required?.ckpt_name?.[0] || [];
-  return models.find(m => m.toLowerCase().includes(partialName.toLowerCase())) || null;
-}
-
-// Check if IPAdapterApply node type is available (custom nodes installed)
-async function hasIPAdapter() {
-  try {
-    const res = await fetch(`${API}/object_info/IPAdapterApply`);
-    if (!res.ok) {
-      // Try the plus variant
-      const res2 = await fetch(`${API}/object_info/IPAdapterAdvanced`);
-      return res2.ok;
-    }
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 /**
@@ -112,113 +89,94 @@ export const generateImage = async (promptText) => {
 };
 
 /**
- * IP-Adapter + Full SDXL — product-aware generation.
- * Uses a reference product image to condition the output so the product
- * appearance is preserved in the generated ad scene.
- *
- * Requires: SDXL 1.0 base checkpoint, IP-Adapter Plus SDXL, CLIP ViT-H
- * ComfyUI custom nodes: ComfyUI_IPAdapter_plus
+ * IP-Adapter generation using the Aurex.json workflow.
+ * Injects the uploaded product image into LoadImage node "28" and
+ * the text prompt into CLIPTextEncode node "6".
+ * Mirrors the exact node graph saved in Aurex.json.
  */
 export const generateImageWithIPAdapter = async (promptText, productImageName) => {
-  // Try to find full SDXL checkpoint (not turbo)
-  let ckptName = await findCheckpoint("sd_xl_base");
-  if (!ckptName) ckptName = await findCheckpoint("sdxl");
-  if (!ckptName) {
-    // Fallback: use whatever is available (might be turbo)
-    ckptName = await getCheckpointName();
-  }
-
-  // Check if IP-Adapter nodes are available
-  const ipAdapterAvailable = await hasIPAdapter();
-
-  if (!ipAdapterAvailable) {
-    console.warn("[ComfyUI] IP-Adapter nodes not found. Falling back to text-only generation.");
-    return generateImage(promptText);
-  }
-
+  // Deep-clone the Aurex.json workflow so each call is independent
   const workflow = {
-    // Load SDXL checkpoint
-    "1": {
-      inputs: { ckpt_name: ckptName },
-      class_type: "CheckpointLoaderSimple",
-    },
-    // Load CLIP Vision model for IP-Adapter
-    "2": {
-      inputs: { clip_name: "CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors" },
-      class_type: "CLIPVisionLoader",
-    },
-    // Load the product reference image
-    "3": {
-      inputs: { image: productImageName, upload: "image" },
-      class_type: "LoadImage",
-    },
-    // Load IP-Adapter model
-    "4": {
-      inputs: { ipadapter_file: "ip-adapter-plus_sdxl_vit-h.safetensors" },
-      class_type: "IPAdapterModelLoader",
-    },
-    // Apply IP-Adapter conditioning
     "5": {
-      inputs: {
-        weight: 0.8,
-        weight_type: "linear",
-        combine_embeds: "concat",
-        start_at: 0.0,
-        end_at: 0.9,
-        embeds_scaling: "V only",
-        model: ["1", 0],
-        ipadapter: ["4", 0],
-        image: ["3", 0],
-        clip_vision: ["2", 0],
-      },
-      class_type: "IPAdapterAdvanced",
-    },
-    // Positive prompt
-    "6": {
-      inputs: {
-        text: `${promptText}\nProduct advertisement, professional photography, studio lighting, ultra realistic, 4k`,
-        clip: ["1", 1],
-      },
-      class_type: "CLIPTextEncode",
-    },
-    // Negative prompt
-    "7": {
-      inputs: {
-        text: "text, watermark, blurry, low quality, distorted, deformed, ugly, amateur",
-        clip: ["1", 1],
-      },
-      class_type: "CLIPTextEncode",
-    },
-    // Empty latent — 768x768 for better quality within 8GB VRAM
-    "8": {
       inputs: { width: 768, height: 768, batch_size: 1 },
       class_type: "EmptyLatentImage",
     },
-    // KSampler — full SDXL needs multi-step
-    "9": {
+    "6": {
+      // Inject the user prompt here
       inputs: {
-        seed: Math.floor(Math.random() * 1000000),
-        steps: 20,
-        cfg: 7,
-        sampler_name: "euler_ancestral",
-        scheduler: "normal",
-        denoise: 1,
-        model: ["5", 0],     // IP-Adapter conditioned model
-        positive: ["6", 0],
-        negative: ["7", 0],
-        latent_image: ["8", 0],
+        text: `${promptText}\nProduct advertisement, professional photography, studio lighting, ultra realistic, 4k`,
+        clip: ["20", 1],
       },
-      class_type: "KSampler",
+      class_type: "CLIPTextEncode",
     },
-    // VAE Decode
-    "10": {
-      inputs: { samples: ["9", 0], vae: ["1", 2] },
+    "7": {
+      inputs: {
+        text: "No two human, text, watermark, blurry, low quality, distorted, deformed, ugly, amateur",
+        clip: ["20", 1],
+      },
+      class_type: "CLIPTextEncode",
+    },
+    "8": {
+      inputs: { samples: ["13", 0], vae: ["20", 2] },
       class_type: "VAEDecode",
     },
-    // Save
-    "11": {
-      inputs: { filename_prefix: "Aurex_IP", images: ["10", 0] },
-      class_type: "SaveImage",
+    "13": {
+      inputs: {
+        add_noise: true,
+        noise_seed: Math.floor(Math.random() * 1000000000),
+        cfg: 1.5,
+        model: ["32", 0],       // IP-Adapter conditioned model
+        positive: ["6", 0],
+        negative: ["7", 0],
+        sampler: ["14", 0],
+        sigmas: ["22", 0],
+        latent_image: ["5", 0],
+      },
+      class_type: "SamplerCustom",
+    },
+    "14": {
+      inputs: { sampler_name: "euler_ancestral" },
+      class_type: "KSamplerSelect",
+    },
+    "20": {
+      inputs: { ckpt_name: "sd_xl_turbo_1.0_fp16.safetensors" },
+      class_type: "CheckpointLoaderSimple",
+    },
+    "22": {
+      inputs: { steps: 10, denoise: 0.5, model: ["20", 0] },
+      class_type: "SDTurboScheduler",
+    },
+    "25": {
+      inputs: { images: ["8", 0] },
+      class_type: "PreviewImage",
+    },
+    // LoadImage node — receives the uploaded product reference image
+    "28": {
+      inputs: { image: productImageName },
+      class_type: "LoadImage",
+    },
+    "30": {
+      inputs: { ipadapter_file: "ip-adapter-plus_sdxl_vit-h.safetensors" },
+      class_type: "IPAdapterModelLoader",
+    },
+    "32": {
+      inputs: {
+        weight: 0.55,
+        weight_type: "linear",
+        combine_embeds: "concat",
+        start_at: 0,
+        end_at: 1,
+        embeds_scaling: "V only",
+        model: ["20", 0],
+        ipadapter: ["30", 0],
+        image: ["28", 0],       // <-- product image flows in here
+        clip_vision: ["33", 0],
+      },
+      class_type: "IPAdapterAdvanced",
+    },
+    "33": {
+      inputs: { clip_name: "model.safetensors" },
+      class_type: "CLIPVisionLoader",
     },
   };
 
