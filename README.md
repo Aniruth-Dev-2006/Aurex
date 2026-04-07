@@ -170,19 +170,9 @@ Open the frontend at `http://localhost:5173`.
 ### Health
 - `GET /api/health`
 
-## Notes and Known Issues
-
-- The Groq key is currently hardcoded in `frontend/src/lib/grok.js` for MVP behavior.
-- Move AI credentials to environment variables before production.
-- ComfyUI/image generation integration is still evolving.
-- Publish flows include simulated behavior in some UI paths.
-- Appearance and Billing settings are placeholder sections.
-
-## Security Recommendation
-
-If this repository has ever contained real API keys in code, rotate those keys immediately and replace with environment-based configuration.
-
 ## Contributors
 
 - Dinesh
 - Aniruth
+- Pavan
+- Sailesh
