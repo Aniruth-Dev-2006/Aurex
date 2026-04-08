@@ -17,6 +17,9 @@ connectDB();
 
 const app = express();
 
+// Render runs behind a reverse proxy; trust it so secure session cookies work.
+app.set('trust proxy', 1);
+
 // ─── CORS ─────────────────────────────────────────────────────────────────────
 app.use(
   cors({

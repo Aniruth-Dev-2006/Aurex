@@ -5,6 +5,8 @@ import {
   Crop, Maximize, Wand2,
 } from "lucide-react";
 
+const API = import.meta.env.VITE_API_URL || "http://localhost:3000";
+
 /* ── Platforms ────────────────────────────────────────────────────────────── */
 const PLATFORMS = [
   {
@@ -160,7 +162,11 @@ export function AdaptView({ generatedImages = [], brandSettings = {} }) {
       form.append('platform', fmt.id);
 
       // 3. POST to Express backend
-      const res  = await fetch('/api/instagram/publish', { method: 'POST', body: form });
+      const res  = await fetch(`${API}/api/instagram/publish`, {
+        method: 'POST',
+        credentials: 'include',
+        body: form,
+      });
       const data = await res.json();
 
       if (!data.success) throw new Error(data.message || 'Publish failed');
