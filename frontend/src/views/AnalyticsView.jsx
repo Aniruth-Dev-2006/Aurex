@@ -143,7 +143,7 @@ function InstagramImpressionsChart({ bars, isFallback = false }) {
           const h = ((b.impressions || 0) / maxVal) * 100;
           const drawH = isFallback ? 28 + ((i * 7) % 24) : Math.max(h, 3);
           return (
-            <div key={i} className="flex-1 bg-zinc-800/50 rounded-t-sm relative group overflow-visible" style={{ minHeight: 4 }}>
+            <div key={i} className="flex-1 h-full bg-zinc-800/50 rounded-t-sm relative group overflow-visible" style={{ minHeight: 4 }}>
               <div
                 className={`absolute bottom-0 w-full rounded-t-sm transition-all duration-500 group-hover:opacity-90 ${isFallback ? 'bg-gradient-to-t from-[#d0e17a]/85 to-[#d0e17a]/35' : 'bg-gradient-to-t from-[#d0e17a] to-[#8a9947]'}`}
                 style={{ height: `${drawH}%` }}
@@ -178,7 +178,7 @@ function TrackerBarChart({ bars, isFallback = false }) {
           const totalH = (total / maxVal) * 100;
           const baselineH = 24 + ((i * 5) % 20);
           return (
-            <div key={i} className="flex-1 flex flex-col justify-end relative group cursor-default">
+            <div key={i} className="flex-1 h-full flex flex-col justify-end relative group cursor-default">
               <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 bg-zinc-800 border border-white/10 rounded-lg px-2.5 py-2 text-xs whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity z-20 shadow-xl pointer-events-none">
                 <div className="text-white font-semibold mb-1">{b.label || b.date?.slice(5) || ''}</div>
                 <div className="flex items-center gap-1.5 text-zinc-300"><span className="w-2 h-2 rounded-sm bg-blue-400" />{b.clicks || 0} clicks</div>
