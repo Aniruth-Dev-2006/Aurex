@@ -3,11 +3,18 @@ const LocalStrategy = require('passport-local').Strategy;
 const GoogleStrategy = require('passport-google-oauth20').Strategy;
 const User = require('../models/User');
 
+function normalizeUrl(value) {
+  const raw = (value || '').trim();
+  if (!raw) return '';
+  const withProtocol = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+  return withProtocol.replace(/\/+$/, '');
+}
+
 function getGoogleCallbackUrl() {
-  const explicit = (process.env.GOOGLE_CALLBACK_URL || '').trim();
+  const explicit = normalizeUrl(process.env.GOOGLE_CALLBACK_URL);
   if (explicit) return explicit;
 
-  const serverBase = (process.env.SERVER_URL || '').trim().replace(/\/$/, '');
+  const serverBase = normalizeUrl(process.env.SERVER_URL);
   return serverBase ? `${serverBase}/api/auth/google/callback` : '';
 }
 

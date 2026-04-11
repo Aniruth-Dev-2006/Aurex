@@ -5,6 +5,16 @@ const User = require('../models/User');
 const { requireAuth } = require('../middleware/auth');
 
 const router = express.Router();
+
+function normalizeUrl(value) {
+  const raw = (value || '').trim();
+  if (!raw) return '';
+  const withProtocol = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+  return withProtocol.replace(/\/+$/, '');
+}
+
+const clientUrl = normalizeUrl(process.env.CLIENT_URL) || 'http://localhost:5173';
+
 const hasGoogleOAuth = () => {
   const hasClientCreds = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
   const hasCallback = Boolean((process.env.GOOGLE_CALLBACK_URL || '').trim() || (process.env.SERVER_URL || '').trim());
@@ -100,10 +110,13 @@ router.get('/google/callback', (req, res, next) => {
   }
 
   return passport.authenticate('google', {
-    failureRedirect: `${process.env.CLIENT_URL}/login?error=google_failed`,
+    failureRedirect: `${clientUrl}/login?error=google_failed`,
   })(req, res, () => {
-    // Successful Google login — redirect to app
-    res.redirect(`${process.env.CLIENT_URL}/app`);
+    // Ensure the session is persisted before cross-site redirect.
+    req.session.save((err) => {
+      if (err) return next(err);
+      return res.redirect(`${clientUrl}/app`);
+    });
   });
 });
 

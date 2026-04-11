@@ -13,11 +13,21 @@ const profileRoutes   = require('./routes/profile');
 const instagramRoutes = require('./routes/instagram');
 const imageRoutes     = require('./routes/images');
 
+function normalizeUrl(value) {
+  const raw = (value || '').trim();
+  if (!raw) return '';
+  const withProtocol = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+  return withProtocol.replace(/\/+$/, '');
+}
+
 const mongoUrl = process.env.MONGODB_URI;
 if (!mongoUrl) {
   console.error('[Config] Missing MONGODB_URI. Set it in Railway Variables.');
   process.exit(1);
 }
+
+const clientUrl = normalizeUrl(process.env.CLIENT_URL) || 'http://localhost:5173';
+const allowedOrigins = new Set([clientUrl, 'http://localhost:5173', 'https://aurexai.vercel.app']);
 
 // ─── Connect to MongoDB ───────────────────────────────────────────────────────
 connectDB();
@@ -30,7 +40,11 @@ app.set('trust proxy', 1);
 // ─── CORS ─────────────────────────────────────────────────────────────────────
 app.use(
   cors({
-    origin:      process.env.CLIENT_URL || 'http://localhost:5173',
+    origin:      (origin, callback) => {
+      if (!origin) return callback(null, true);
+      const normalizedOrigin = normalizeUrl(origin);
+      return callback(null, allowedOrigins.has(normalizedOrigin));
+    },
     credentials: true,  // Allow cookies / sessions cross-origin
   })
 );
@@ -96,5 +110,5 @@ const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
   console.log(`\n🚀  Aurex API server running on http://localhost:${PORT}`);
   console.log(`📦  MongoDB: ${mongoUrl}`);
-  console.log(`🌐  Accepting requests from: ${process.env.CLIENT_URL}\n`);
+  console.log(`🌐  Accepting requests from: ${clientUrl}\n`);
 });
