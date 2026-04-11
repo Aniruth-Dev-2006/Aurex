@@ -3,7 +3,16 @@ const LocalStrategy = require('passport-local').Strategy;
 const GoogleStrategy = require('passport-google-oauth20').Strategy;
 const User = require('../models/User');
 
-const hasGoogleOAuth = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+function getGoogleCallbackUrl() {
+  const explicit = (process.env.GOOGLE_CALLBACK_URL || '').trim();
+  if (explicit) return explicit;
+
+  const serverBase = (process.env.SERVER_URL || '').trim().replace(/\/$/, '');
+  return serverBase ? `${serverBase}/api/auth/google/callback` : '';
+}
+
+const googleCallbackUrl = getGoogleCallbackUrl();
+const hasGoogleOAuth = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET && googleCallbackUrl);
 
 // ─── Serialize / Deserialize ─────────────────────────────────────────────────
 
@@ -57,7 +66,7 @@ if (hasGoogleOAuth) {
       {
         clientID: process.env.GOOGLE_CLIENT_ID,
         clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-        callbackURL: `${process.env.SERVER_URL}/api/auth/google/callback`,
+        callbackURL: googleCallbackUrl,
       },
       async (accessToken, refreshToken, profile, done) => {
         try {
@@ -108,7 +117,7 @@ if (hasGoogleOAuth) {
     )
   );
 } else {
-  console.warn('[Auth] Google OAuth disabled: GOOGLE_CLIENT_ID/GOOGLE_CLIENT_SECRET not set.');
+  console.warn('[Auth] Google OAuth disabled: set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and GOOGLE_CALLBACK_URL (or SERVER_URL).');
 }
 
 module.exports = passport;

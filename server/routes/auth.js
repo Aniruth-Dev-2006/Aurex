@@ -5,7 +5,11 @@ const User = require('../models/User');
 const { requireAuth } = require('../middleware/auth');
 
 const router = express.Router();
-const hasGoogleOAuth = () => Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+const hasGoogleOAuth = () => {
+  const hasClientCreds = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+  const hasCallback = Boolean((process.env.GOOGLE_CALLBACK_URL || '').trim() || (process.env.SERVER_URL || '').trim());
+  return hasClientCreds && hasCallback;
+};
 
 // ─── POST /api/auth/signup ────────────────────────────────────────────────────
 router.post('/signup', async (req, res) => {
