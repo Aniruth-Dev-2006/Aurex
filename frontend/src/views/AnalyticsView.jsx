@@ -60,6 +60,78 @@ function labelTimeline(timeline, days) {
   });
 }
 
+function aggregateInstagramMonthly(chartData) {
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const map = {};
+
+  for (const d of chartData || []) {
+    const key = (d.date || '').slice(0, 7);
+    if (!key) continue;
+    if (!map[key]) {
+      map[key] = {
+        date: key,
+        impressions: 0,
+        label: MONTHS[Math.max(0, parseInt(key.slice(5, 7), 10) - 1)] || key,
+      };
+    }
+    map[key].impressions += d.impressions || 0;
+  }
+
+  return Object.values(map).slice(-12);
+}
+
+function labelInstagramTimeline(chartData, days) {
+  const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const safeData = chartData || [];
+  return safeData.map((d, i) => {
+    const dt = new Date(`${d.date}T00:00:00Z`);
+    let label = '';
+    if (days <= 7) label = DAY_NAMES[dt.getUTCDay()] || '';
+    else if (days <= 30) label = i % 5 === 0 ? `${dt.getUTCDate()}/${dt.getUTCMonth() + 1}` : '';
+    else {
+      const step = Math.max(1, Math.floor(safeData.length / 12));
+      label = i % step === 0 ? `${dt.toLocaleDateString('en-US', { month: 'short' })}` : '';
+    }
+
+    return {
+      ...d,
+      label,
+    };
+  });
+}
+
+function InstagramImpressionsChart({ bars }) {
+  const safeBars = bars || [];
+  const maxVal = Math.max(...safeBars.map((b) => b.impressions || 0), 1);
+
+  return (
+    <div className="flex-1 flex flex-col min-h-[180px]">
+      <div className="flex-1 flex items-end gap-0.5">
+        {safeBars.map((b, i) => {
+          const h = ((b.impressions || 0) / maxVal) * 100;
+          return (
+            <div key={i} className="flex-1 bg-zinc-800/50 rounded-t-sm relative group overflow-visible" style={{ minHeight: 4 }}>
+              <div
+                className="absolute bottom-0 w-full bg-gradient-to-t from-[#d0e17a] to-[#8a9947] rounded-t-sm transition-all duration-500 group-hover:opacity-80"
+                style={{ height: `${Math.max(h, 2)}%` }}
+              />
+              <div className="absolute opacity-0 group-hover:opacity-100 bottom-full left-1/2 -translate-x-1/2 mb-2 bg-white text-black text-xs font-bold px-2 py-1 rounded pointer-events-none z-20 shadow-lg whitespace-nowrap">
+                {fmtNum(b.impressions || 0)}
+                <div className="text-zinc-500 font-normal">{b.label || b.date}</div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <div className="flex mt-2">
+        {safeBars.map((b, i) => (
+          <div key={i} className="flex-1 text-center text-zinc-600 text-[9px] truncate">{b.label || ''}</div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function TrackerBarChart({ bars }) {
   const safeBars = bars || [];
   const maxVal = Math.max(...safeBars.map((b) => (b.clicks || 0) + (b.conversions || 0)), 1);
@@ -203,8 +275,11 @@ export const AnalyticsView = () => {
     { label: 'Tracking Links', value: String(links.length), icon: Link2, color: 'text-emerald-400', bg: 'bg-emerald-400/10' },
   ];
 
-  const igChartPoints = instagramData?.chartData?.slice(-60) || [];
-  const maxImpressions = igChartPoints.reduce((m, d) => Math.max(m, d.impressions || 0), 1);
+  const timeframeDays = TIMEFRAME_DAYS[timeframe] || 30;
+  const igRawPoints = instagramData?.chartData?.slice(-60) || [];
+  const igBars = timeframeDays >= 365
+    ? aggregateInstagramMonthly(igRawPoints)
+    : labelInstagramTimeline(igRawPoints, timeframeDays);
 
   const postCount = instagramData?.posts?.length || 1;
   const avgLikes = instagramData ? fmtNum(Math.round((instagramData.summary.totalLikes || 0) / postCount)) : '0';
@@ -293,29 +368,10 @@ export const AnalyticsView = () => {
         <Card className="lg:col-span-2 min-h-[300px] flex flex-col">
           <h3 className="text-white font-medium mb-6">Instagram Daily Impressions</h3>
 
-          {igChartPoints.length === 0 ? (
+          {igBars.length === 0 ? (
             <div className="flex-1 flex items-center justify-center text-zinc-500 text-sm">No Instagram chart data available</div>
           ) : (
-            <>
-              <div className="flex-1 flex items-end gap-0.5">
-                {igChartPoints.map((d, i) => {
-                  const h = Math.round(((d.impressions || 0) / maxImpressions) * 100);
-                  const dateLabel = new Date(d.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-                  return (
-                    <div key={i} className="flex-1 bg-zinc-800/50 rounded-t-sm relative group overflow-visible" style={{ minHeight: 4 }}>
-                      <div
-                        className="absolute bottom-0 w-full bg-gradient-to-t from-[#d0e17a] to-[#8a9947] rounded-t-sm transition-all duration-500 group-hover:opacity-80"
-                        style={{ height: `${Math.max(h, 2)}%` }}
-                      />
-                      <div className="absolute opacity-0 group-hover:opacity-100 bottom-full left-1/2 -translate-x-1/2 mb-2 bg-white text-black text-xs font-bold px-2 py-1 rounded pointer-events-none z-20 shadow-lg whitespace-nowrap">
-                        {fmtNum(d.impressions || 0)}
-                        <div className="text-zinc-500 font-normal">{dateLabel}</div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </>
+            <InstagramImpressionsChart bars={igBars} />
           )}
         </Card>
 
