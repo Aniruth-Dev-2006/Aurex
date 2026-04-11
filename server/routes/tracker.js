@@ -63,7 +63,7 @@ router.get('/links', requireAuth, async (req, res) => {
 // Returns last N days of clicks + conversions (merged across all user's links)
 router.get('/analytics', requireAuth, async (req, res) => {
   try {
-    const days = Math.min(parseInt(req.query.days) || 30, 90);
+    const days = Math.min(parseInt(req.query.days) || 30, 365);
 
     // Build date range  YYYY-MM-DD strings
     const dates = [];
