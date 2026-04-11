@@ -11,11 +11,22 @@ function normalizeUrl(value) {
 }
 
 function getGoogleCallbackUrl() {
-  const explicit = normalizeUrl(process.env.GOOGLE_CALLBACK_URL);
-  if (explicit) return explicit;
-
   const clientBase = normalizeUrl(process.env.CLIENT_URL);
-  if (clientBase) return `${clientBase}/api/auth/google/callback`;
+  const explicit = normalizeUrl(process.env.GOOGLE_CALLBACK_URL);
+
+  // In production, prefer frontend-origin callback so session cookies are set
+  // on the same origin that serves the app (/api proxy through Vercel).
+  if (clientBase) {
+    const preferred = `${clientBase}/api/auth/google/callback`;
+    if (explicit && explicit !== preferred) {
+      console.warn(
+        `[Auth] Ignoring GOOGLE_CALLBACK_URL (${explicit}) and using CLIENT_URL callback (${preferred}).`
+      );
+    }
+    return preferred;
+  }
+
+  if (explicit) return explicit;
 
   const serverBase = normalizeUrl(process.env.SERVER_URL);
   return serverBase ? `${serverBase}/api/auth/google/callback` : '';
@@ -127,7 +138,7 @@ if (hasGoogleOAuth) {
     )
   );
 } else {
-  console.warn('[Auth] Google OAuth disabled: set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and GOOGLE_CALLBACK_URL (or SERVER_URL).');
+  console.warn('[Auth] Google OAuth disabled: set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and CLIENT_URL (or GOOGLE_CALLBACK_URL / SERVER_URL).');
 }
 
 module.exports = passport;

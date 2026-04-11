@@ -17,7 +17,11 @@ const clientUrl = normalizeUrl(process.env.CLIENT_URL) || 'http://localhost:5173
 
 const hasGoogleOAuth = () => {
   const hasClientCreds = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
-  const hasCallback = Boolean((process.env.GOOGLE_CALLBACK_URL || '').trim() || (process.env.SERVER_URL || '').trim());
+  const hasCallback = Boolean(
+    (process.env.CLIENT_URL || '').trim()
+    || (process.env.GOOGLE_CALLBACK_URL || '').trim()
+    || (process.env.SERVER_URL || '').trim()
+  );
   return hasClientCreds && hasCallback;
 };
 
