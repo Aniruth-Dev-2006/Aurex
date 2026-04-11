@@ -11,6 +11,7 @@ const passport   = require('./config/passport');
 const authRoutes      = require('./routes/auth');
 const profileRoutes   = require('./routes/profile');
 const instagramRoutes = require('./routes/instagram');
+const imageRoutes     = require('./routes/images');
 
 // ─── Connect to MongoDB ───────────────────────────────────────────────────────
 connectDB();
@@ -66,6 +67,7 @@ app.use(passport.session());
 app.use('/api/auth',      authRoutes);
 app.use('/api/profile',   profileRoutes);
 app.use('/api/instagram', instagramRoutes);
+app.use('/api/images',    imageRoutes);
 
 // ─── Health Check ─────────────────────────────────────────────────────────────
 app.get('/api/health', (_req, res) => {

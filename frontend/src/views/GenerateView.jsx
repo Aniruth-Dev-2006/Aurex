@@ -32,7 +32,7 @@ export const GenerateView = ({ onGenerate, brandSettings }) => {
     if (!file) return;
     const preview = URL.createObjectURL(file);
     setProductImage({ file, preview });
-    toast.success("Product Image", "Image attached — will use IP-Adapter for product-aware generation.");
+    toast.success("Product Image", "Image attached - will use product-aware prompting.");
   };
 
   const removeProductImage = () => {
@@ -59,31 +59,23 @@ export const GenerateView = ({ onGenerate, brandSettings }) => {
     const angleList = selectedAngles.length > 0 ? selectedAngles : ['urgency','social-proof','emotional','feature'];
     const angleLabels = { urgency: 'Urgency', 'social-proof': 'Social Proof', emotional: 'Emotional', feature: 'Feature' };
 
-    toast.info("Generating AI Variants", productImage ? "Using IP-Adapter for product-aware generation..." : "Creating 4 unique variations...");
+    toast.info("Generating AI Variants", productImage ? "Using product-aware prompt guidance..." : "Creating 2 unique variations...");
 
     try {
-      // Upload product image to ComfyUI if provided
+      // Keep the product image context if provided
       let uploadedImageName = null;
       if (productImage) {
         try {
           uploadedImageName = await uploadImage(productImage.file);
-          toast.info("Product Uploaded", "Reference image sent to ComfyUI.");
+          toast.info("Product Image", "Reference image context attached.");
         } catch (err) {
-          console.warn('[Upload] Product image upload failed, falling back to text-only:', err);
+          console.warn('[Upload] Product image handling failed, falling back to text-only:', err);
           toast.info("Upload Skipped", "Falling back to text-only generation.");
         }
       }
 
-      // Generate images + ad copy in parallel
-      const slots = [0,1,2,3];
-      const imagePromises = slots.map(i => {
-        const anglePrompt = `${enrichedPrompt} — angle: ${angleLabels[angleList[i % angleList.length]] || angleList[i % angleList.length]}`;
-        if (uploadedImageName) {
-          return generateImageWithIPAdapter(anglePrompt, uploadedImageName);
-        }
-        return generateImage(anglePrompt);
-      });
-
+      // Generate ad copy in parallel, but gate image calls so a billing error does not spam repeated failed requests.
+      const slots = [0,1];
       const copyPromises = slots.map(i => {
         const angle = angleLabels[angleList[i % angleList.length]] || angleList[i % angleList.length];
         return generateAdCopy({
@@ -94,10 +86,39 @@ export const GenerateView = ({ onGenerate, brandSettings }) => {
         });
       });
 
-      const [imageResults, copyResults] = await Promise.all([
-        Promise.allSettled(imagePromises),
-        Promise.allSettled(copyPromises),
-      ]);
+      const imageResults = [];
+      let stopImageGeneration = false;
+
+      for (const i of slots) {
+        if (stopImageGeneration) {
+          imageResults.push({ status: 'rejected', reason: new Error('Skipped after billing error') });
+          continue;
+        }
+
+        const anglePrompt = `${enrichedPrompt} — angle: ${angleLabels[angleList[i % angleList.length]] || angleList[i % angleList.length]}`;
+
+        try {
+          const image = uploadedImageName
+            ? await generateImageWithIPAdapter(anglePrompt, uploadedImageName)
+            : await generateImage(anglePrompt);
+          imageResults.push({ status: 'fulfilled', value: image });
+        } catch (err) {
+          imageResults.push({ status: 'rejected', reason: err });
+          const errMessage = String(err?.message || '').toLowerCase();
+          const isBillingError =
+            errMessage.includes('402') ||
+            errMessage.includes('payment required') ||
+            errMessage.includes('payment_required') ||
+            errMessage.includes('sufficient credits');
+
+          if (isBillingError) {
+            stopImageGeneration = true;
+            toast.error('Stability Billing', 'Stability returned 402 (Payment Required). Using mock images.');
+          }
+        }
+      }
+
+      const copyResults = await Promise.allSettled(copyPromises);
 
       const images = imageResults.map((r, i) =>
         r.status === 'fulfilled' ? r.value : MOCK_IMAGES[i % MOCK_IMAGES.length]
@@ -112,14 +133,14 @@ export const GenerateView = ({ onGenerate, brandSettings }) => {
         }
       );
 
-      toast.success("Generation Complete", "4 unique ad variants with copy created.");
+      toast.success("Generation Complete", "2 unique ad variants with copy created.");
       if (onGenerate) onGenerate(images, prompt, adCopies);
     } catch (error) {
       console.error(error);
-      toast.error("API Error", "Could not connect to ComfyUI. Using mock variants.");
+      toast.error("API Error", "Could not connect to Stability generation API. Using mock variants.");
       setTimeout(() => {
-        toast.success("Generation Complete", "4 mock variants loaded.");
-        if (onGenerate) onGenerate([...MOCK_IMAGES.slice(0,4)], prompt, null);
+        toast.success("Generation Complete", "2 mock variants loaded.");
+        if (onGenerate) onGenerate([...MOCK_IMAGES.slice(0,2)], prompt, null);
       }, 1200);
     } finally {
       setIsGenerating(false);
@@ -151,7 +172,7 @@ export const GenerateView = ({ onGenerate, brandSettings }) => {
               <img src={productImage.preview} alt="Product" className="w-16 h-16 object-cover rounded-lg border border-white/10" />
               <div className="flex-1 min-w-0">
                 <p className="text-sm text-white font-medium truncate">{productImage.file.name}</p>
-                <p className="text-xs text-[#d0e17a]">IP-Adapter will preserve product appearance</p>
+                <p className="text-xs text-[#d0e17a]">Product-aware prompt guidance is enabled</p>
               </div>
               <button onClick={removeProductImage} className="p-1.5 text-zinc-400 hover:text-white hover:bg-white/10 rounded-lg transition-colors">
                 <X className="w-4 h-4" />
@@ -163,7 +184,7 @@ export const GenerateView = ({ onGenerate, brandSettings }) => {
               className="flex items-center gap-2 mt-2 px-4 py-2.5 bg-white/5 hover:bg-white/10 border border-dashed border-white/20 hover:border-[#d0e17a]/40 rounded-xl text-zinc-400 hover:text-white text-sm transition-all"
             >
               <Upload className="w-4 h-4" />
-              Attach Product Image <span className="text-zinc-600">(optional — enables AI product placement)</span>
+              Attach Product Image <span className="text-zinc-600">(optional - enables product-aware prompting)</span>
             </button>
           )}
           <input ref={fileInputRef} type="file" accept="image/*" onChange={handleProductUpload} className="hidden" />

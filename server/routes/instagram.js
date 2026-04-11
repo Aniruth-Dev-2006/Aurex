@@ -146,4 +146,89 @@ router.post('/publish', upload.single('image'), async (req, res) => {
   }
 });
 
+// ── GET /api/instagram/analytics?days=30 ─────────────────────────────────────
+router.get('/analytics', async (req, res) => {
+  const token = process.env.FACEBOOK_PAGE_TOKEN;
+  if (!token) return res.status(400).json({ error: 'FACEBOOK_PAGE_TOKEN not configured in server .env' });
+
+  const days  = Math.min(parseInt(req.query.days) || 30, 365);
+  const until = Math.floor(Date.now() / 1000);
+  const since = until - days * 24 * 60 * 60;
+
+  try {
+    const igUserId = await getIgUserId();
+
+    // ── 1. Account info ──────────────────────────────────────────────────────
+    const accountRes  = await fetch(
+      `${GRAPH}/${igUserId}?fields=followers_count,media_count,name,username,profile_picture_url&access_token=${token}`
+    );
+    const account = await accountRes.json();
+    if (account.error) throw new Error(`Account: ${account.error.message}`);
+
+    // ── 2. Account-level insights (impressions, reach, profile_views) ────────
+    const insightsRes  = await fetch(
+      `${GRAPH}/${igUserId}/insights?metric=impressions,reach,profile_views&period=day&since=${since}&until=${until}&access_token=${token}`
+    );
+    const insightsData = await insightsRes.json();
+    // profile_views may not be available on all accounts — soft-fail
+    if (insightsData.error && !insightsData.error.message.includes('profile_views')) {
+      throw new Error(`Insights: ${insightsData.error.message}`);
+    }
+
+    // ── 3. Recent posts with engagement metrics ──────────────────────────────
+    const mediaRes  = await fetch(
+      `${GRAPH}/${igUserId}/media?fields=id,caption,timestamp,like_count,comments_count,media_type,media_url,thumbnail_url,permalink&limit=12&access_token=${token}`
+    );
+    const mediaData = await mediaRes.json();
+    if (mediaData.error) throw new Error(`Media: ${mediaData.error.message}`);
+
+    // ── Process insights into keyed map ─────────────────────────────────────
+    const metricsMap = {};
+    for (const metric of (insightsData.data || [])) {
+      metricsMap[metric.name] = metric.values || [];
+    }
+
+    const sum = (key) => (metricsMap[key] || []).reduce((s, v) => s + (v.value || 0), 0);
+
+    const posts = mediaData.data || [];
+    const totalLikes    = posts.reduce((s, p) => s + (p.like_count    || 0), 0);
+    const totalComments = posts.reduce((s, p) => s + (p.comments_count || 0), 0);
+
+    // ── Build per-day chart array (keyed by date string) ────────────────────
+    const dayMap = {};
+    for (const v of (metricsMap.impressions || [])) {
+      const day = v.end_time?.slice(0, 10);
+      if (day) dayMap[day] = { date: day, impressions: v.value || 0, reach: 0 };
+    }
+    for (const v of (metricsMap.reach || [])) {
+      const day = v.end_time?.slice(0, 10);
+      if (day && dayMap[day]) dayMap[day].reach = v.value || 0;
+    }
+    const chartData = Object.values(dayMap).sort((a, b) => a.date.localeCompare(b.date));
+
+    res.json({
+      account: {
+        followers:      account.followers_count  || 0,
+        mediaCount:     account.media_count       || 0,
+        name:           account.name              || '',
+        username:       account.username          || '',
+        profilePicture: account.profile_picture_url || null,
+      },
+      summary: {
+        impressions:  sum('impressions'),
+        reach:        sum('reach'),
+        profileViews: sum('profile_views'),
+        totalLikes,
+        totalComments,
+      },
+      chartData,
+      posts,
+    });
+
+  } catch (err) {
+    console.error('[Instagram] Analytics error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 module.exports = router;

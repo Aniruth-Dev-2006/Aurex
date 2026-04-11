@@ -130,7 +130,7 @@ export const VariantsView = ({ generatedImages = [], productDescription = '', br
     { id: 2, tag: 'Social Proof', text: adCopyResults?.[1]?.headline || 'Used by 1,000+ adventurers.',             cta: adCopyResults?.[1]?.cta || 'Shop Now', subtitle: adCopyResults?.[1]?.subtitle || '' },
     { id: 3, tag: 'Emotional',    text: adCopyResults?.[2]?.headline || 'Feel the freedom every day.',             cta: adCopyResults?.[2]?.cta || 'Shop Now', subtitle: adCopyResults?.[2]?.subtitle || '' },
     { id: 4, tag: 'Feature',      text: adCopyResults?.[3]?.headline || '24hr Cold Insulation.',                   cta: adCopyResults?.[3]?.cta || 'Shop Now', subtitle: adCopyResults?.[3]?.subtitle || '' },
-  ];
+  ].slice(0, 2);
 
   const getImageUrl = (index) => {
     // Each variant slot gets its own dedicated image from the generated set
@@ -158,7 +158,7 @@ export const VariantsView = ({ generatedImages = [], productDescription = '', br
           <p className="text-zinc-400 text-sm">Select a generated angle to refine or lock brand styles</p>
         </div>
         <div className="flex gap-3">
-          <Button variant="secondary" onClick={() => handleAction('Regeneration', 'All 4 variants have been regenerated.')}>
+          <Button variant="secondary" onClick={() => handleAction('Regeneration', 'All 2 variants have been regenerated.')}>
             {isProcessing ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
             Regenerate All
           </Button>

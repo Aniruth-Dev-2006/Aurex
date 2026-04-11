@@ -146,7 +146,7 @@ export function AdaptView({ generatedImages = [], brandSettings = {} }) {
     /* ── Instagram publish ──────────────────────────────────────────── */
     setPub(true);
     try {
-      // 1. Fetch the image (works for both ComfyUI proxy URLs and https URLs)
+      // 1. Fetch the image (works for data URLs and https URLs)
       const imgRes = await fetch(image);
       if (!imgRes.ok) throw new Error('Could not fetch image for publishing');
       const imgBlob = await imgRes.blob();
