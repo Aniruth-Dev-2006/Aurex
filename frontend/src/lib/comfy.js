@@ -1,4 +1,5 @@
-const API = "/api/images";
+const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+const API = `${API_BASE}/api/images`;
 
 /**
  * Keep this hook so GenerateView's flow is unchanged.

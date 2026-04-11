@@ -3,6 +3,8 @@ import { Card } from '../components/ui/Card';
 import { toast } from '../components/ui/Toast';
 import { Loader2, Heart, MessageCircle, Eye, Users, TrendingUp, LayoutGrid, RefreshCw } from 'lucide-react';
 
+const API = (import.meta.env.VITE_API_URL || 'http://localhost:3000').replace(/\/$/, '');
+
 const TIMEFRAMES = [
   { label: 'Last 7 Days',  days: 7   },
   { label: 'Last 30 Days', days: 30  },
@@ -35,7 +37,7 @@ export const AnalyticsView = () => {
     setLoading(true);
     setError(null);
     try {
-      const res  = await fetch(`/api/instagram/analytics?days=${days}`);
+      const res  = await fetch(`${API}/api/instagram/analytics?days=${days}`);
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'Failed to fetch analytics');
       setData(json);
