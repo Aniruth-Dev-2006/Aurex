@@ -11,6 +11,7 @@ import { SettingsView } from './views/SettingsView';
 import { BrandLockView } from './views/BrandLockView';
 import { LandingPage } from './views/LandingPage';
 import { AuthPage } from './views/AuthPage';
+import { TrackerLandingView } from './views/TrackerLandingView';
 import { ToastContainer } from './components/ui/Toast';
 import { AuthProvider, useAuth } from './context/AuthContext';
 
@@ -102,6 +103,7 @@ export default function App() {
       <AuthProvider>
         <Routes>
           <Route path="/" element={<LandingPage />} />
+          <Route path="/track/:linkId" element={<TrackerLandingView />} />
           <Route path="/login"  element={<GuestRoute><AuthPage mode="login" /></GuestRoute>} />
           <Route path="/signup" element={<GuestRoute><AuthPage mode="signup" /></GuestRoute>} />
           <Route path="/app/*"  element={<ProtectedRoute><AppLayout /></ProtectedRoute>} />

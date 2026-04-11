@@ -5,6 +5,13 @@ const TrackLink  = require('../models/TrackLink');
 const { requireAuth } = require('../middleware/auth');
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
+function normalizeUrl(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return '';
+  const withProtocol = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+  return withProtocol.replace(/\/+$/, '');
+}
+
 function clientIp(req) {
   const forwarded = req.headers['x-forwarded-for'];
   if (forwarded) return forwarded.split(',')[0].trim();
@@ -12,7 +19,23 @@ function clientIp(req) {
 }
 
 function trackerBase(req) {
-  return process.env.TRACKER_URL || 'https://your-tracker.vercel.app';
+  const explicit = normalizeUrl(process.env.TRACKER_URL);
+  if (explicit && !/your-tracker\.vercel\.app/i.test(explicit)) {
+    return explicit;
+  }
+
+  const clientBase = normalizeUrl(process.env.CLIENT_URL);
+  if (clientBase) {
+    return `${clientBase}/track`;
+  }
+
+  const proto = (req.headers['x-forwarded-proto'] || req.protocol || 'https').split(',')[0].trim();
+  const host = (req.headers['x-forwarded-host'] || req.get('host') || '').split(',')[0].trim();
+  if (host) {
+    return `${proto}://${host}/track`;
+  }
+
+  return 'http://localhost:5173/track';
 }
 
 // ── POST /api/tracker/links  — create a new tracking link ────────────────────
@@ -46,11 +69,13 @@ router.get('/links', requireAuth, async (req, res) => {
       .sort({ createdAt: -1 })
       .lean();
 
+    const base = trackerBase(req);
+
     const result = links.map(l => ({
       ...l,
       totalClicks:      l.dailyStats.reduce((s, d) => s + d.clicks,      0),
       totalConversions: l.dailyStats.reduce((s, d) => s + d.conversions, 0),
-      trackingUrl: `${process.env.TRACKER_URL || 'https://your-tracker.vercel.app'}/${l.linkId}`,
+      trackingUrl: `${base}/${l.linkId}`,
     }));
 
     res.json({ success: true, links: result });
@@ -101,6 +126,43 @@ router.get('/analytics', requireAuth, async (req, res) => {
     res.json({ success: true, timeline, totals, days });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// ── Public link landing payload (records click) ──────────────────────────────
+router.get('/public/:linkId', async (req, res) => {
+  try {
+    const link = await TrackLink.findOne({ linkId: req.params.linkId });
+    if (!link) return res.status(404).json({ success: false, message: 'Link not found' });
+
+    const ip = clientIp(req);
+    await link.recordClick(ip);
+
+    return res.json({
+      success: true,
+      link: {
+        linkId: link.linkId,
+        productName: link.productName,
+        productDesc: link.productDesc,
+      },
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// ── Public redirect endpoint (records conversion then redirects) ─────────────
+router.get('/redirect/:linkId', async (req, res) => {
+  try {
+    const link = await TrackLink.findOne({ linkId: req.params.linkId });
+    if (!link) return res.status(404).json({ success: false, message: 'Link not found' });
+
+    const ip = clientIp(req);
+    await link.recordConversion(ip);
+
+    return res.redirect(302, link.productUrl);
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
   }
 });
 
