@@ -12,6 +12,7 @@ const authRoutes      = require('./routes/auth');
 const profileRoutes   = require('./routes/profile');
 const instagramRoutes = require('./routes/instagram');
 const imageRoutes     = require('./routes/images');
+const trackerRoutes   = require('./routes/tracker');
 
 function normalizeUrl(value) {
   const raw = (value || '').trim();
@@ -88,6 +89,7 @@ app.use('/api/auth',      authRoutes);
 app.use('/api/profile',   profileRoutes);
 app.use('/api/instagram', instagramRoutes);
 app.use('/api/images',    imageRoutes);
+app.use('/api/tracker',   trackerRoutes);
 
 // ─── Health Check ─────────────────────────────────────────────────────────────
 app.get('/api/health', (_req, res) => {

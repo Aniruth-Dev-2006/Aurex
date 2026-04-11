@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import {
   RefreshCw, Download, Check, SlidersHorizontal, MoreVertical,
-  Sparkles, MessageSquare, Paintbrush, Lock, Loader2, Edit3
+  Sparkles, MessageSquare, Paintbrush, Lock, Loader2, Edit3,
+  Link2, Copy, CheckCheck, Send
 } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
-import { MOCK_IMAGES } from '../lib/constants';
+import { MOCK_IMAGES, API_URL } from '../lib/constants';
 import { toast } from '../components/ui/Toast';
 import TextEditor from '../components/TextEditor';
 
@@ -124,6 +125,77 @@ export const VariantsView = ({ generatedImages = [], productDescription = '', br
   const [editorVariant, setEditorVariant] = useState(null);
   // Stores the exported canvas dataUrl per variant id — replaces the card image + CSS preview
   const [savedImages, setSavedImages] = useState({});
+
+  // ── Tracking Link state ──────────────────────────────────────────────────
+  const [productUrl,    setProductUrl]    = useState('');
+  const [productName,   setProductName]   = useState(productDescription || '');
+  const [productDesc,   setProductDesc]   = useState('');
+  const [trackingLink,  setTrackingLink]  = useState(null);  // { trackingUrl, linkId }
+  const [isCreating,    setIsCreating]    = useState(false);
+  const [isCopied,      setIsCopied]      = useState(false);
+  const [isPublishing,  setIsPublishing]  = useState(false);
+
+  const handleGenerateLink = async () => {
+    if (!productUrl.trim()) { toast.error('Product URL required', 'Paste the real product link first.'); return; }
+    setIsCreating(true);
+    try {
+      const res  = await fetch(`${API_URL}/api/tracker/links`, {
+        method:      'POST',
+        credentials: 'include',
+        headers:     { 'Content-Type': 'application/json' },
+        body:        JSON.stringify({ productUrl: productUrl.trim(), productName: productName.trim() || 'Product', productDesc: productDesc.trim() }),
+      });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.message);
+      setTrackingLink({ trackingUrl: data.trackingUrl, linkId: data.linkId });
+      toast.success('Tracking Link Created!', `Share: ${data.trackingUrl}`);
+    } catch (err) {
+      toast.error('Failed', err.message);
+    } finally {
+      setIsCreating(false);
+    }
+  };
+
+  const handleCopy = () => {
+    if (!trackingLink) return;
+    navigator.clipboard.writeText(trackingLink.trackingUrl);
+    setIsCopied(true);
+    toast.success('Copied!', 'Tracking link copied to clipboard.');
+    setTimeout(() => setIsCopied(false), 2500);
+  };
+
+  const handlePublishInstagram = async () => {
+    const imgSrc = savedImages[activeVariant] || getImageUrl(activeVariant - 1);
+    const activeV = variants.find(v => v.id === activeVariant);
+    const caption = trackingLink
+      ? `${activeV?.text || ''}\n${activeV?.subtitle || ''}\n\n🛒 Get it here: ${trackingLink.trackingUrl}`
+      : (activeV?.text || '');
+
+    setIsPublishing(true);
+    try {
+      // Convert image src → Blob
+      const imgRes = await fetch(imgSrc);
+      if (!imgRes.ok) throw new Error('Could not load image for upload');
+      const blob = await imgRes.blob();
+      const form = new FormData();
+      form.append('image',   blob, 'variant.jpg');
+      form.append('caption', caption);
+      form.append('platform', 'instagram');
+
+      const pubRes  = await fetch(`${API_URL}/api/instagram/publish`, {
+        method:      'POST',
+        credentials: 'include',
+        body:        form,
+      });
+      const pubData = await pubRes.json();
+      if (!pubData.success) throw new Error(pubData.message);
+      toast.success('Published! 🎉', `Instagram post ID: ${pubData.postId}`);
+    } catch (err) {
+      toast.error('Publish Failed', err.message);
+    } finally {
+      setIsPublishing(false);
+    }
+  };
 
   const variants = [
     { id: 1, tag: 'Urgency',      text: adCopyResults?.[0]?.headline || 'Limited Stock! Grab yours today.',       cta: adCopyResults?.[0]?.cta || 'Shop Now', subtitle: adCopyResults?.[0]?.subtitle || '' },
@@ -333,6 +405,80 @@ export const VariantsView = ({ generatedImages = [], productDescription = '', br
                   </div>
                 </div>
               </div>
+
+              {/* ── Affiliate Tracking Link ───────────────────────────── */}
+              <div className="space-y-4">
+                <h4 className="text-sm text-white font-medium border-b border-white/5 pb-2 flex items-center gap-2">
+                  <Link2 className="w-4 h-4 text-[#d0e17a]" /> Affiliate Tracking Link
+                </h4>
+
+                {!trackingLink ? (
+                  <div className="space-y-2">
+                    <input
+                      type="url"
+                      placeholder="Product URL (e.g. amazon.com/dp/...)" 
+                      value={productUrl}
+                      onChange={e => setProductUrl(e.target.value)}
+                      className="w-full bg-zinc-900/50 border border-white/10 rounded-xl px-3 py-2.5 text-white text-xs placeholder:text-zinc-600 outline-none focus:border-[#d0e17a] transition-all"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Product name (shown on landing page)"
+                      value={productName}
+                      onChange={e => setProductName(e.target.value)}
+                      className="w-full bg-zinc-900/50 border border-white/10 rounded-xl px-3 py-2.5 text-white text-xs placeholder:text-zinc-600 outline-none focus:border-[#d0e17a] transition-all"
+                    />
+                    <textarea
+                      placeholder="Short description (optional)"
+                      value={productDesc}
+                      onChange={e => setProductDesc(e.target.value)}
+                      rows={2}
+                      className="w-full bg-zinc-900/50 border border-white/10 rounded-xl px-3 py-2 text-white text-xs placeholder:text-zinc-600 resize-none outline-none focus:border-[#d0e17a] transition-all"
+                    />
+                    <button
+                      onClick={handleGenerateLink}
+                      disabled={isCreating}
+                      className="w-full flex items-center justify-center gap-2 bg-[#d0e17a] hover:bg-[#c2d65f] text-black text-xs font-bold py-2.5 rounded-xl transition-all disabled:opacity-60"
+                    >
+                      {isCreating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Link2 className="w-3.5 h-3.5" />}
+                      {isCreating ? 'Generating...' : 'Generate Tracking Link'}
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <div className="bg-zinc-900/80 border border-[#d0e17a]/20 rounded-xl p-3">
+                      <p className="text-[10px] text-zinc-500 uppercase tracking-wider mb-1">Your tracking link</p>
+                      <p className="text-[#d0e17a] text-xs font-mono break-all leading-relaxed">{trackingLink.trackingUrl}</p>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        onClick={handleCopy}
+                        className="flex items-center justify-center gap-1.5 bg-white/5 hover:bg-white/10 border border-white/10 text-white text-xs py-2 rounded-xl transition-all"
+                      >
+                        {isCopied ? <CheckCheck className="w-3.5 h-3.5 text-[#d0e17a]" /> : <Copy className="w-3.5 h-3.5" />}
+                        {isCopied ? 'Copied!' : 'Copy'}
+                      </button>
+                      <button
+                        onClick={() => setTrackingLink(null)}
+                        className="flex items-center justify-center gap-1.5 bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-400 text-xs py-2 rounded-xl transition-all"
+                      >
+                        New Link
+                      </button>
+                    </div>
+                    {/* Publish to Instagram */}
+                    <button
+                      onClick={handlePublishInstagram}
+                      disabled={isPublishing}
+                      className="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-purple-600 to-pink-500 hover:from-purple-500 hover:to-pink-400 text-white text-xs font-bold py-2.5 rounded-xl transition-all disabled:opacity-60 shadow-lg"
+                    >
+                      {isPublishing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+                      {isPublishing ? 'Publishing...' : 'Publish Variant to Instagram'}
+                    </button>
+                    <p className="text-[10px] text-zinc-600 text-center">Tracking link auto-appended to caption</p>
+                  </div>
+                )}
+              </div>
+
             </div>
           </Card>
         </div>
