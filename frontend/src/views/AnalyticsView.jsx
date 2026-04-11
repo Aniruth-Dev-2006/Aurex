@@ -132,7 +132,7 @@ function buildInstagramFallback(days) {
   return out;
 }
 
-function InstagramImpressionsChart({ bars }) {
+function InstagramImpressionsChart({ bars, isFallback = false }) {
   const safeBars = bars || [];
   const maxVal = Math.max(...safeBars.map((b) => b.impressions || 0), 1);
 
@@ -141,11 +141,12 @@ function InstagramImpressionsChart({ bars }) {
       <div className="flex-1 flex items-end gap-0.5">
         {safeBars.map((b, i) => {
           const h = ((b.impressions || 0) / maxVal) * 100;
+          const drawH = isFallback ? 14 + (i % 5) * 2 : Math.max(h, 2);
           return (
             <div key={i} className="flex-1 bg-zinc-800/50 rounded-t-sm relative group overflow-visible" style={{ minHeight: 4 }}>
               <div
-                className="absolute bottom-0 w-full bg-gradient-to-t from-[#d0e17a] to-[#8a9947] rounded-t-sm transition-all duration-500 group-hover:opacity-80"
-                style={{ height: `${Math.max(h, 2)}%` }}
+                className={`absolute bottom-0 w-full rounded-t-sm transition-all duration-500 group-hover:opacity-90 ${isFallback ? 'bg-zinc-600/55' : 'bg-gradient-to-t from-[#d0e17a] to-[#8a9947]'}`}
+                style={{ height: `${drawH}%` }}
               />
               <div className="absolute opacity-0 group-hover:opacity-100 bottom-full left-1/2 -translate-x-1/2 mb-2 bg-white text-black text-xs font-bold px-2 py-1 rounded pointer-events-none z-20 shadow-lg whitespace-nowrap">
                 {fmtNum(b.impressions || 0)}
@@ -164,7 +165,7 @@ function InstagramImpressionsChart({ bars }) {
   );
 }
 
-function TrackerBarChart({ bars }) {
+function TrackerBarChart({ bars, isFallback = false }) {
   const safeBars = bars || [];
   const maxVal = Math.max(...safeBars.map((b) => (b.clicks || 0) + (b.conversions || 0)), 1);
 
@@ -173,8 +174,9 @@ function TrackerBarChart({ bars }) {
       <div className="flex-1 flex items-end gap-0.5">
         {safeBars.map((b, i) => {
           const total = (b.clicks || 0) + (b.conversions || 0);
-          const hasActivity = total > 0;
+          const hasActivity = total > 0 && !isFallback;
           const totalH = (total / maxVal) * 100;
+          const baselineH = 12 + (i % 4) * 2;
           return (
             <div key={i} className="flex-1 flex flex-col justify-end relative group cursor-default">
               <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 bg-zinc-800 border border-white/10 rounded-lg px-2.5 py-2 text-xs whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity z-20 shadow-xl pointer-events-none">
@@ -183,7 +185,7 @@ function TrackerBarChart({ bars }) {
                 <div className="flex items-center gap-1.5 text-zinc-300"><span className="w-2 h-2 rounded-sm bg-[#d0e17a]" />{b.conversions || 0} conv.</div>
               </div>
 
-              <div className="w-full flex flex-col justify-end overflow-hidden rounded-t" style={{ height: `${Math.max(totalH, hasActivity ? 1.5 : 4)}%` }}>
+              <div className="w-full flex flex-col justify-end overflow-hidden rounded-t" style={{ height: `${Math.max(totalH, hasActivity ? 1.5 : baselineH)}%` }}>
                 {hasActivity ? (
                   <>
                     {(b.conversions || 0) > 0 && (
@@ -198,7 +200,7 @@ function TrackerBarChart({ bars }) {
                     />
                   </>
                 ) : (
-                  <div className="w-full h-full bg-zinc-700/40" />
+                  <div className="w-full h-full bg-zinc-600/55" />
                 )}
               </div>
             </div>
@@ -319,10 +321,12 @@ export const AnalyticsView = () => {
 
   const timeframeDays = TIMEFRAME_DAYS[timeframe] || 30;
   const igRawPoints = instagramData?.chartData?.slice(-60) || [];
+  const isInstagramFallback = igRawPoints.length === 0;
   const igSource = igRawPoints.length > 0 ? igRawPoints : buildInstagramFallback(timeframeDays);
   const igBars = timeframeDays >= 365
     ? aggregateInstagramMonthly(igSource)
     : labelInstagramTimeline(igSource, timeframeDays);
+  const trackerHasActivity = trackerBars.some((b) => (b.clicks || 0) + (b.conversions || 0) > 0);
 
   const postCount = instagramData?.posts?.length || 1;
   const avgLikes = instagramData ? fmtNum(Math.round((instagramData.summary.totalLikes || 0) / postCount)) : '0';
@@ -418,7 +422,7 @@ export const AnalyticsView = () => {
           {igBars.length === 0 ? (
             <div className="flex-1 flex items-center justify-center text-zinc-500 text-sm">No Instagram chart data available</div>
           ) : (
-            <InstagramImpressionsChart bars={igBars} />
+            <InstagramImpressionsChart bars={igBars} isFallback={isInstagramFallback} />
           )}
         </Card>
 
@@ -507,8 +511,12 @@ export const AnalyticsView = () => {
             </div>
           </div>
 
+          {!trackerHasActivity && (
+            <p className="text-zinc-500 text-xs mb-4">No affiliate activity yet; showing baseline chart template.</p>
+          )}
+
           {trackerBars.length > 0 ? (
-            <TrackerBarChart bars={trackerBars} />
+            <TrackerBarChart bars={trackerBars} isFallback={!trackerHasActivity} />
           ) : (
             <div className="flex-1 flex flex-col items-center justify-center text-zinc-600 gap-3">
               <BarChart2 className="w-10 h-10 opacity-30" />
