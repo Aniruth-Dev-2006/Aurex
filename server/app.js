@@ -93,7 +93,14 @@ app.use('/api/tracker',   trackerRoutes);
 
 // ─── Health Check ─────────────────────────────────────────────────────────────
 app.get('/api/health', (_req, res) => {
-  res.json({ success: true, message: 'Aurex API is running.', timestamp: new Date() });
+  res.json({
+    success: true,
+    message: 'Aurex API is running.',
+    timestamp: new Date(),
+    features: {
+      tracker: true,
+    },
+  });
 });
 
 // ─── 404 Handler ──────────────────────────────────────────────────────────────
