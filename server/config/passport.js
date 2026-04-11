@@ -3,6 +3,8 @@ const LocalStrategy = require('passport-local').Strategy;
 const GoogleStrategy = require('passport-google-oauth20').Strategy;
 const User = require('../models/User');
 
+const hasGoogleOAuth = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+
 // ─── Serialize / Deserialize ─────────────────────────────────────────────────
 
 passport.serializeUser((user, done) => {
@@ -49,61 +51,64 @@ passport.use(
 );
 
 // ─── Google OAuth Strategy ───────────────────────────────────────────────────
-
-passport.use(
-  new GoogleStrategy(
-    {
-      clientID:     process.env.GOOGLE_CLIENT_ID,
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-      callbackURL:  `${process.env.SERVER_URL}/api/auth/google/callback`,
-    },
-    async (accessToken, refreshToken, profile, done) => {
-      try {
-        const email = profile.emails?.[0]?.value?.toLowerCase();
-        if (!email) {
-          return done(null, false, { message: 'No email returned from Google.' });
-        }
-
-        // Check if a user with this Google ID already exists
-        let user = await User.findOne({ googleId: profile.id });
-
-        if (user) {
-          // Already linked – just return
-          return done(null, user);
-        }
-
-        // Check if an account with this email exists (local method)
-        user = await User.findOne({ email });
-
-        if (user) {
-          // Link Google to existing local account
-          user.googleId   = profile.id;
-          user.authMethod = 'both';
-          if (!user.avatar && profile.photos?.[0]?.value) {
-            user.avatar = profile.photos[0].value;
+if (hasGoogleOAuth) {
+  passport.use(
+    new GoogleStrategy(
+      {
+        clientID: process.env.GOOGLE_CLIENT_ID,
+        clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+        callbackURL: `${process.env.SERVER_URL}/api/auth/google/callback`,
+      },
+      async (accessToken, refreshToken, profile, done) => {
+        try {
+          const email = profile.emails?.[0]?.value?.toLowerCase();
+          if (!email) {
+            return done(null, false, { message: 'No email returned from Google.' });
           }
-          await user.save();
+
+          // Check if a user with this Google ID already exists
+          let user = await User.findOne({ googleId: profile.id });
+
+          if (user) {
+            // Already linked – just return
+            return done(null, user);
+          }
+
+          // Check if an account with this email exists (local method)
+          user = await User.findOne({ email });
+
+          if (user) {
+            // Link Google to existing local account
+            user.googleId = profile.id;
+            user.authMethod = 'both';
+            if (!user.avatar && profile.photos?.[0]?.value) {
+              user.avatar = profile.photos[0].value;
+            }
+            await user.save();
+            return done(null, user);
+          }
+
+          // Create brand-new user via Google
+          const nameParts = (profile.displayName || '').split(' ');
+          user = await User.create({
+            googleId: profile.id,
+            email,
+            firstName: nameParts[0] || '',
+            lastName: nameParts.slice(1).join(' ') || '',
+            avatar: profile.photos?.[0]?.value || null,
+            authMethod: 'google',
+            password: null, // No password yet — can be set later
+          });
+
           return done(null, user);
+        } catch (err) {
+          return done(err);
         }
-
-        // Create brand-new user via Google
-        const nameParts = (profile.displayName || '').split(' ');
-        user = await User.create({
-          googleId:   profile.id,
-          email,
-          firstName:  nameParts[0] || '',
-          lastName:   nameParts.slice(1).join(' ') || '',
-          avatar:     profile.photos?.[0]?.value || null,
-          authMethod: 'google',
-          password:   null, // No password yet — can be set later
-        });
-
-        return done(null, user);
-      } catch (err) {
-        return done(err);
       }
-    }
-  )
-);
+    )
+  );
+} else {
+  console.warn('[Auth] Google OAuth disabled: GOOGLE_CLIENT_ID/GOOGLE_CLIENT_SECRET not set.');
+}
 
 module.exports = passport;

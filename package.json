@@ -1,0 +1,9 @@
+{
+  "name": "aurex-railway-entry",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "postinstall": "npm --prefix server ci --omit=dev",
+    "start": "npm --prefix server start"
+  }
+}

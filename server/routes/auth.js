@@ -5,6 +5,7 @@ const User = require('../models/User');
 const { requireAuth } = require('../middleware/auth');
 
 const router = express.Router();
+const hasGoogleOAuth = () => Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
 
 // ─── POST /api/auth/signup ────────────────────────────────────────────────────
 router.post('/signup', async (req, res) => {
@@ -75,20 +76,32 @@ router.get('/me', requireAuth, (req, res) => {
 });
 
 // ─── Google OAuth: Initiate ───────────────────────────────────────────────────
-router.get(
-  '/google',
-  passport.authenticate('google', { scope: ['profile', 'email'] })
-);
+router.get('/google', (req, res, next) => {
+  if (!hasGoogleOAuth()) {
+    return res.status(503).json({
+      success: false,
+      message: 'Google OAuth is not configured on this deployment.',
+    });
+  }
+  return passport.authenticate('google', { scope: ['profile', 'email'] })(req, res, next);
+});
 
 // ─── Google OAuth: Callback ───────────────────────────────────────────────────
-router.get(
-  '/google/callback',
-  passport.authenticate('google', { failureRedirect: `${process.env.CLIENT_URL}/login?error=google_failed` }),
-  (req, res) => {
+router.get('/google/callback', (req, res, next) => {
+  if (!hasGoogleOAuth()) {
+    return res.status(503).json({
+      success: false,
+      message: 'Google OAuth is not configured on this deployment.',
+    });
+  }
+
+  return passport.authenticate('google', {
+    failureRedirect: `${process.env.CLIENT_URL}/login?error=google_failed`,
+  })(req, res, () => {
     // Successful Google login — redirect to app
     res.redirect(`${process.env.CLIENT_URL}/app`);
-  }
-);
+  });
+});
 
 // ─── POST /api/auth/set-password ─────────────────────────────────────────────
 // Allows OAuth users to create/set a password so they can also log in locally
