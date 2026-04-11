@@ -13,6 +13,12 @@ const profileRoutes   = require('./routes/profile');
 const instagramRoutes = require('./routes/instagram');
 const imageRoutes     = require('./routes/images');
 
+const mongoUrl = process.env.MONGODB_URI;
+if (!mongoUrl) {
+  console.error('[Config] Missing MONGODB_URI. Set it in Railway Variables.');
+  process.exit(1);
+}
+
 // ─── Connect to MongoDB ───────────────────────────────────────────────────────
 connectDB();
 
@@ -46,7 +52,7 @@ app.use(
     resave:            false,
     saveUninitialized: false,
     store: MongoStore.create({
-      mongoUrl:    process.env.MONGODB_URI,
+      mongoUrl,
       collectionName: 'sessions',
       ttl:         7 * 24 * 60 * 60, // 7 days
     }),
@@ -89,6 +95,6 @@ app.use((err, _req, res, _next) => {
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
   console.log(`\n🚀  Aurex API server running on http://localhost:${PORT}`);
-  console.log(`📦  MongoDB: ${process.env.MONGODB_URI}`);
+  console.log(`📦  MongoDB: ${mongoUrl}`);
   console.log(`🌐  Accepting requests from: ${process.env.CLIENT_URL}\n`);
 });
