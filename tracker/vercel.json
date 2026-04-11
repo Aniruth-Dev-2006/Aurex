@@ -1,0 +1,9 @@
+{
+  "framework": "nextjs",
+  "buildCommand": "next build",
+  "outputDirectory": ".next",
+  "installCommand": "npm install",
+  "env": {
+    "MONGODB_URI": "mongodb+srv://contactx2savesd_db_user:JnojOyk1pvmgupF0@aurex-cluster.oepajqu.mongodb.net/AurexDB"
+  }
+}
