@@ -60,6 +60,17 @@ function labelTimeline(timeline, days) {
   });
 }
 
+function buildTrackerFallback(days) {
+  const span = Math.max(7, Math.min(days, 60));
+  const out = [];
+  for (let i = span - 1; i >= 0; i--) {
+    const d = new Date();
+    d.setUTCDate(d.getUTCDate() - i);
+    out.push({ date: d.toISOString().slice(0, 10), clicks: 0, conversions: 0 });
+  }
+  return out;
+}
+
 function aggregateInstagramMonthly(chartData) {
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const map = {};
@@ -98,6 +109,27 @@ function labelInstagramTimeline(chartData, days) {
       label,
     };
   });
+}
+
+function buildInstagramFallback(days) {
+  if (days >= 365) {
+    const out = [];
+    const now = new Date();
+    for (let i = 11; i >= 0; i--) {
+      const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
+      out.push({ date: d.toISOString().slice(0, 10), impressions: 0 });
+    }
+    return out;
+  }
+
+  const span = Math.max(7, Math.min(days, 60));
+  const out = [];
+  for (let i = span - 1; i >= 0; i--) {
+    const d = new Date();
+    d.setUTCDate(d.getUTCDate() - i);
+    out.push({ date: d.toISOString().slice(0, 10), impressions: 0 });
+  }
+  return out;
 }
 
 function InstagramImpressionsChart({ bars }) {
@@ -141,6 +173,7 @@ function TrackerBarChart({ bars }) {
       <div className="flex-1 flex items-end gap-0.5">
         {safeBars.map((b, i) => {
           const total = (b.clicks || 0) + (b.conversions || 0);
+          const hasActivity = total > 0;
           const totalH = (total / maxVal) * 100;
           return (
             <div key={i} className="flex-1 flex flex-col justify-end relative group cursor-default">
@@ -150,17 +183,23 @@ function TrackerBarChart({ bars }) {
                 <div className="flex items-center gap-1.5 text-zinc-300"><span className="w-2 h-2 rounded-sm bg-[#d0e17a]" />{b.conversions || 0} conv.</div>
               </div>
 
-              <div className="w-full flex flex-col justify-end overflow-hidden rounded-t" style={{ height: `${Math.max(totalH, 1.5)}%` }}>
-                {(b.conversions || 0) > 0 && (
-                  <div
-                    className="w-full bg-[#d0e17a] transition-all duration-500"
-                    style={{ height: `${((b.conversions || 0) / (total || 1)) * 100}%` }}
-                  />
+              <div className="w-full flex flex-col justify-end overflow-hidden rounded-t" style={{ height: `${Math.max(totalH, hasActivity ? 1.5 : 4)}%` }}>
+                {hasActivity ? (
+                  <>
+                    {(b.conversions || 0) > 0 && (
+                      <div
+                        className="w-full bg-[#d0e17a] transition-all duration-500"
+                        style={{ height: `${((b.conversions || 0) / (total || 1)) * 100}%` }}
+                      />
+                    )}
+                    <div
+                      className="w-full bg-blue-500/60 transition-all duration-500"
+                      style={{ height: `${((b.clicks || 0) / (total || 1)) * 100}%` }}
+                    />
+                  </>
+                ) : (
+                  <div className="w-full h-full bg-zinc-700/40" />
                 )}
-                <div
-                  className="w-full bg-blue-500/60 transition-all duration-500"
-                  style={{ height: `${((b.clicks || 0) / (total || 1)) * 100}%` }}
-                />
               </div>
             </div>
           );
@@ -215,15 +254,18 @@ export const AnalyticsView = () => {
         if (!trRes.value.ok) {
           nextErrors.tracker = trJson.message || 'Could not fetch affiliate analytics';
           setTrackerData({ totals: { clicks: 0, conversions: 0 }, timeline: [] });
-          setTrackerBars([]);
+          setTrackerBars(labelTimeline(buildTrackerFallback(days), days));
         } else {
+          const timeline = (trJson.timeline && trJson.timeline.length > 0)
+            ? trJson.timeline
+            : buildTrackerFallback(days);
           setTrackerData(trJson);
-          setTrackerBars(days >= 365 ? aggregateMonthly(trJson.timeline) : labelTimeline(trJson.timeline, days));
+          setTrackerBars(days >= 365 ? aggregateMonthly(timeline) : labelTimeline(timeline, days));
         }
       } else {
         nextErrors.tracker = 'Could not fetch affiliate analytics';
         setTrackerData({ totals: { clicks: 0, conversions: 0 }, timeline: [] });
-        setTrackerBars([]);
+        setTrackerBars(labelTimeline(buildTrackerFallback(days), days));
       }
 
       if (linksRes.status === 'fulfilled') {
@@ -277,9 +319,10 @@ export const AnalyticsView = () => {
 
   const timeframeDays = TIMEFRAME_DAYS[timeframe] || 30;
   const igRawPoints = instagramData?.chartData?.slice(-60) || [];
+  const igSource = igRawPoints.length > 0 ? igRawPoints : buildInstagramFallback(timeframeDays);
   const igBars = timeframeDays >= 365
-    ? aggregateInstagramMonthly(igRawPoints)
-    : labelInstagramTimeline(igRawPoints, timeframeDays);
+    ? aggregateInstagramMonthly(igSource)
+    : labelInstagramTimeline(igSource, timeframeDays);
 
   const postCount = instagramData?.posts?.length || 1;
   const avgLikes = instagramData ? fmtNum(Math.round((instagramData.summary.totalLikes || 0) / postCount)) : '0';
@@ -367,6 +410,10 @@ export const AnalyticsView = () => {
       <div className={`grid grid-cols-1 lg:grid-cols-3 gap-6 transition-opacity duration-300 ${isLoading ? 'opacity-50' : 'opacity-100'}`}>
         <Card className="lg:col-span-2 min-h-[300px] flex flex-col">
           <h3 className="text-white font-medium mb-6">Instagram Daily Impressions</h3>
+
+          {igRawPoints.length === 0 && (
+            <p className="text-zinc-500 text-xs mb-4">Instagram did not return daily impressions for this range; showing baseline chart.</p>
+          )}
 
           {igBars.length === 0 ? (
             <div className="flex-1 flex items-center justify-center text-zinc-500 text-sm">No Instagram chart data available</div>
