@@ -14,6 +14,9 @@ function getGoogleCallbackUrl() {
   const explicit = normalizeUrl(process.env.GOOGLE_CALLBACK_URL);
   if (explicit) return explicit;
 
+  const clientBase = normalizeUrl(process.env.CLIENT_URL);
+  if (clientBase) return `${clientBase}/api/auth/google/callback`;
+
   const serverBase = normalizeUrl(process.env.SERVER_URL);
   return serverBase ? `${serverBase}/api/auth/google/callback` : '';
 }

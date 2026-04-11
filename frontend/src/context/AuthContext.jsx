@@ -1,9 +1,11 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 
 const rawApi = (import.meta.env.VITE_API_URL || '').trim();
-const API = (rawApi
-  ? (/^https?:\/\//i.test(rawApi) ? rawApi : `https://${rawApi}`)
-  : 'http://localhost:3000').replace(/\/$/, '');
+const inBrowser = typeof window !== 'undefined';
+const isLocalhost = inBrowser && ['localhost', '127.0.0.1'].includes(window.location.hostname);
+const API = isLocalhost
+  ? (rawApi ? (/^https?:\/\//i.test(rawApi) ? rawApi : `https://${rawApi}`) : 'http://localhost:3000').replace(/\/$/, '')
+  : '';
 
 const AuthContext = createContext(null);
 

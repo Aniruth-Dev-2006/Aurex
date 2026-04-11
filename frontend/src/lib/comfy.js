@@ -1,7 +1,9 @@
 const rawApi = (import.meta.env.VITE_API_URL || "").trim();
-const API_BASE = (rawApi
-  ? (/^https?:\/\//i.test(rawApi) ? rawApi : `https://${rawApi}`)
-  : "http://localhost:3000").replace(/\/$/, "");
+const inBrowser = typeof window !== "undefined";
+const isLocalhost = inBrowser && ["localhost", "127.0.0.1"].includes(window.location.hostname);
+const API_BASE = isLocalhost
+  ? (rawApi ? (/^https?:\/\//i.test(rawApi) ? rawApi : `https://${rawApi}`) : "http://localhost:3000").replace(/\/$/, "")
+  : "";
 const API = `${API_BASE}/api/images`;
 
 /**
