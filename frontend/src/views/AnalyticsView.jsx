@@ -230,7 +230,8 @@ export const AnalyticsView = () => {
   const [trackerBars, setTrackerBars] = useState([]);
   const [errors, setErrors] = useState({ instagram: '', tracker: '' });
 
-  const fetchData = useCallback(async (tf) => {
+  const fetchData = useCallback(async (tf, options = {}) => {
+    const { silent = false } = options;
     setIsLoading(true);
     const days = TIMEFRAME_DAYS[tf] || 30;
 
@@ -285,10 +286,10 @@ export const AnalyticsView = () => {
       }
 
       setErrors(nextErrors);
-      if (nextErrors.instagram) toast.error('Instagram Analytics Error', nextErrors.instagram);
-      if (nextErrors.tracker) toast.error('Affiliate Analytics Error', nextErrors.tracker);
+      if (!silent && nextErrors.instagram) toast.error('Instagram Analytics Error', nextErrors.instagram);
+      if (!silent && nextErrors.tracker) toast.error('Affiliate Analytics Error', nextErrors.tracker);
     } catch (err) {
-      toast.error('Analytics Error', err.message || 'Failed to fetch analytics');
+      if (!silent) toast.error('Analytics Error', err.message || 'Failed to fetch analytics');
     } finally {
       setIsLoading(false);
     }
@@ -296,6 +297,14 @@ export const AnalyticsView = () => {
 
   useEffect(() => {
     fetchData(timeframe);
+  }, [timeframe, fetchData]);
+
+  useEffect(() => {
+    const intervalId = setInterval(() => {
+      fetchData(timeframe, { silent: true });
+    }, 8000);
+
+    return () => clearInterval(intervalId);
   }, [timeframe, fetchData]);
 
   const trackerTotals = trackerData?.totals || { clicks: 0, conversions: 0 };

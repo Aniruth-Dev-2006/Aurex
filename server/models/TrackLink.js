@@ -18,7 +18,7 @@ const trackLinkSchema = new mongoose.Schema(
     // Rolling daily aggregates — used for the chart
     dailyStats: { type: [dailyStatSchema], default: [] },
 
-    // Fingerprint sets to deduplicate within the same day.
+    // Fingerprint sets are kept to track unique visitors/converters per day.
     // Fingerprint = sha256(ip + linkId + YYYY-MM-DD)
     clickFingerprints:      { type: [String], default: [] },
     conversionFingerprints: { type: [String], default: [] },
@@ -36,10 +36,10 @@ trackLinkSchema.statics.fingerprint = function (ip, linkId) {
   return crypto.createHash('sha256').update(`${ip}:${linkId}:${today()}`).digest('hex');
 };
 
-// ── recordClick(ip) → returns { counted: Boolean } ──────────────────────────
+// ── recordClick(ip) → returns { counted: Boolean, unique: Boolean } ─────────
 trackLinkSchema.methods.recordClick = async function (ip) {
   const fp = this.constructor.fingerprint(ip, this.linkId);
-  if (this.clickFingerprints.includes(fp)) return { counted: false };
+  const isUnique = !this.clickFingerprints.includes(fp);
 
   const d = today();
   const existing = this.dailyStats.find(s => s.date === d);
@@ -48,20 +48,23 @@ trackLinkSchema.methods.recordClick = async function (ip) {
   } else {
     this.dailyStats.push({ date: d, clicks: 1, conversions: 0 });
   }
-  this.clickFingerprints.push(fp);
+
+  if (isUnique) {
+    this.clickFingerprints.push(fp);
+  }
 
   // Trim fingerprints older than 24 h (keep at most last ~10 000 entries)
   if (this.clickFingerprints.length > 10000) {
     this.clickFingerprints = this.clickFingerprints.slice(-5000);
   }
   await this.save();
-  return { counted: true };
+  return { counted: true, unique: isUnique };
 };
 
-// ── recordConversion(ip) → returns { counted: Boolean } ─────────────────────
+// ── recordConversion(ip) → returns { counted: Boolean, unique: Boolean } ────
 trackLinkSchema.methods.recordConversion = async function (ip) {
   const fp = this.constructor.fingerprint(ip, this.linkId);
-  if (this.conversionFingerprints.includes(fp)) return { counted: false };
+  const isUnique = !this.conversionFingerprints.includes(fp);
 
   const d = today();
   const existing = this.dailyStats.find(s => s.date === d);
@@ -70,12 +73,16 @@ trackLinkSchema.methods.recordConversion = async function (ip) {
   } else {
     this.dailyStats.push({ date: d, clicks: 0, conversions: 1 });
   }
-  this.conversionFingerprints.push(fp);
+
+  if (isUnique) {
+    this.conversionFingerprints.push(fp);
+  }
+
   if (this.conversionFingerprints.length > 10000) {
     this.conversionFingerprints = this.conversionFingerprints.slice(-5000);
   }
   await this.save();
-  return { counted: true };
+  return { counted: true, unique: isUnique };
 };
 
 // ── Aggregate totals ─────────────────────────────────────────────────────────
