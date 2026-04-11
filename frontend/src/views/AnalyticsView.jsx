@@ -3,7 +3,10 @@ import { Card } from '../components/ui/Card';
 import { toast } from '../components/ui/Toast';
 import { Loader2, Heart, MessageCircle, Eye, Users, TrendingUp, LayoutGrid, RefreshCw } from 'lucide-react';
 
-const API = (import.meta.env.VITE_API_URL || 'http://localhost:3000').replace(/\/$/, '');
+const rawApi = (import.meta.env.VITE_API_URL || '').trim();
+const API = (rawApi
+  ? (/^https?:\/\//i.test(rawApi) ? rawApi : `https://${rawApi}`)
+  : 'http://localhost:3000').replace(/\/$/, '');
 
 const TIMEFRAMES = [
   { label: 'Last 7 Days',  days: 7   },

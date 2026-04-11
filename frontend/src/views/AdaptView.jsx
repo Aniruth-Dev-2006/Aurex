@@ -5,7 +5,10 @@ import {
   Crop, Maximize, Wand2,
 } from "lucide-react";
 
-const API = import.meta.env.VITE_API_URL || "http://localhost:3000";
+const rawApi = (import.meta.env.VITE_API_URL || "").trim();
+const API = (rawApi
+  ? (/^https?:\/\//i.test(rawApi) ? rawApi : `https://${rawApi}`)
+  : "http://localhost:3000").replace(/\/$/, "");
 
 /* ── Platforms ────────────────────────────────────────────────────────────── */
 const PLATFORMS = [

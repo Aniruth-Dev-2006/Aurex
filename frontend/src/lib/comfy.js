@@ -1,4 +1,7 @@
-const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+const rawApi = (import.meta.env.VITE_API_URL || "").trim();
+const API_BASE = (rawApi
+  ? (/^https?:\/\//i.test(rawApi) ? rawApi : `https://${rawApi}`)
+  : "http://localhost:3000").replace(/\/$/, "");
 const API = `${API_BASE}/api/images`;
 
 /**
